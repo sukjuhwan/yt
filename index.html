@@ -168,9 +168,9 @@ function setServerUi(ok, text) {
   $("blockedDl").style.display = ok ? "" : "none";
 }
 
-async function connect() {
+async function connect(attempt = 1) {
   if (!server) { setServerUi(false, "연결 안 됨 — Colab 셀을 실행하고 나온 링크로 들어오세요"); return; }
-  setServerUi(false, "연결하는 중…");
+  setServerUi(false, attempt === 1 ? "연결하는 중…" : `연결하는 중… (${attempt}/6번째 시도)`);
   try {
     const d = await api("/api/library");
     items = items.filter(x => x.type !== "srv");
@@ -180,8 +180,10 @@ async function connect() {
     setServerUi(true, `연결됨 · 받은 영상 ${d.items.length}개`);
     render();
   } catch (e) {
-    setServerUi(false, e.message.includes("키") ? e.message
-      : "서버가 꺼져 있어요 — Colab 셀을 다시 실행하고 새 링크로 들어오세요");
+    if (e.message.includes("키")) { setServerUi(false, e.message); return; }
+    // 막 만든 터널은 몇 초~수십 초 뒤에 열리기도 해서 잠깐 기다렸다 다시 시도
+    if (attempt < 6) { setTimeout(() => connect(attempt + 1), 5000); return; }
+    setServerUi(false, "서버에 연결하지 못했어요 — Colab이 켜져 있다면 학교 네트워크가 연결 주소를 막고 있을 수 있어요");
   }
 }
 $("srvOff").onclick = () => {
