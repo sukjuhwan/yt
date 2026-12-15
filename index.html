@@ -57,6 +57,17 @@
   .err{color:#ff8a8a;font-size:13px;margin-top:6px;white-space:pre-wrap}
   .err:empty{display:none}
   .tag{color:#ff8a8a}
+  .fsbtn,.mini{margin-left:auto;font-size:12px;padding:5px 10px;font-weight:400}
+  .results{margin-top:10px;max-height:42vh}
+  .results:empty{display:none}
+  .row{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;align-items:center;padding:5px;border-radius:8px;cursor:pointer}
+  .row:hover{background:#1f232c}
+  .row .th{width:72px}
+  .row.done{opacity:.5}
+  .row .t{font-size:13px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .row .s{font-size:11px;color:var(--sub)}
+  .m{font-size:12px;color:var(--sub)}
+  .m:empty{display:none}
   .blocked{position:absolute;inset:0;z-index:2;background:rgba(10,11,14,.94);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px}
   .blocked p{margin:0;max-width:460px}
   .blocked .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
@@ -65,7 +76,7 @@
 </head>
 <body>
 <div class="wrap">
-  <h1><i></i>튜브 플레이어</h1>
+  <h1><i></i>튜브 플레이어<button id="fs" class="fsbtn">전체 화면</button></h1>
 
   <main>
     <div class="stage">
@@ -98,11 +109,11 @@
     </div>
 
     <div class="box add">
-      <h2>추가하기</h2>
-      <input id="url" placeholder="유튜브 링크">
+      <h2>검색 / 추가</h2>
+      <input id="url" placeholder="곡 이름 검색 또는 유튜브 링크">
       <div class="btns">
-        <button id="addEmbed">바로 재생</button>
-        <button class="primary" id="addDl" disabled>mp4로 받기</button>
+        <button class="primary" id="addDl" disabled>검색 · 받기</button>
+        <button id="addEmbed" title="받지 않고 유튜브 플레이어로 재생">바로 재생</button>
         <select id="quality" title="받을 화질">
           <option value="360">360p</option><option value="480">480p</option>
           <option value="720" selected>720p</option><option value="1080">1080p</option>
@@ -110,10 +121,17 @@
       </div>
       <div class="prog" id="prog"><div class="m" id="progM"></div><div class="bar" id="bar"><div></div></div></div>
       <div class="err" id="err"></div>
+      <div class="list results" id="results"></div>
       <label class="drop" id="drop">
         내 mp4 파일 끌어다 놓기 / 눌러서 고르기
         <input type="file" id="file" accept="video/*,audio/*" multiple hidden>
       </label>
+    </div>
+
+    <div class="box" id="recBox" style="display:none">
+      <h2>유튜브 추천 <button id="autoRec" class="mini on">자동 재생: 켬</button></h2>
+      <div class="m" id="recMsg"></div>
+      <div class="list results" id="recs"></div>
     </div>
 
     <div class="box">
@@ -285,6 +303,7 @@ function showPlaceholder() {
 function play(i) {
   if (i < 0 || i >= items.length) return;
   cur = i; const it = items[i];
+  if (it.vid) { played.add(it.vid); loadRecs(it.vid); }
   stopAll(); $("ph").style.display = "none"; $("err").textContent = "";
   $("nowT").textContent = it.title;
   $("nowS").textContent = it.type === "yt" ? "유튜브에서 재생 중" : sub(it);
@@ -318,8 +337,14 @@ function nextIndex(dir) {
   if (n < 0) return repeat === "all" ? items.length - 1 : 0;
   return n;
 }
-function onEnded() { if (repeat === "one") { play(cur); return; } const n = nextIndex(1); if (n >= 0) play(n); }
+function onEnded() {
+  if (repeat === "one") { play(cur); return; }
+  const n = nextIndex(1);
+  if (n >= 0) { play(n); return; }
+  if (autoRec && server) { const r = nextRec(); if (r) download(r.id); }
+}
 $("vid").addEventListener("ended", onEnded);
+$("vid").addEventListener("playing", () => prefetchNext());
 $("prev").onclick = () => { const n = nextIndex(-1); if (n >= 0) play(n); };
 $("next").onclick = $("skip").onclick = () => { const n = nextIndex(1); if (n >= 0) play(n); };
 $("repeat").onclick = () => {
@@ -351,12 +376,21 @@ function showProg(job) {
   $("bar").firstElementChild.style.width = (job.percent ?? 0) + "%";
 }
 
-async function download(link) {
-  if (!server || busy) return;
+const pending = {};  // vid -> 진행 중인 다운로드 Promise
+function download(link, opt = {}) {
   const vid = parseYt(link);
-  if (!vid) { $("err").textContent = "유튜브 영상 링크가 아니에요."; return; }
-  busy = true; $("addDl").disabled = true; $("blockedDl").disabled = true; $("err").textContent = "";
-  showProg({ status: "running", phase: "Colab에 요청 보내는 중" });
+  if (!server || !vid) { if (!vid) $("err").textContent = "유튜브 영상 링크가 아니에요."; return Promise.resolve(null); }
+  const have = items.findIndex(x => x.type === "srv" && x.vid === vid);
+  if (have >= 0) { if (opt.play !== false) play(have); return Promise.resolve(items[have]); }
+  if (pending[vid]) {  // 이미 받는 중(미리 받기 등)이면 끝나고 재생
+    return pending[vid].then(it => { if (it && opt.play !== false) play(items.indexOf(it)); return it; });
+  }
+  return (pending[vid] = runDownload(vid, opt).finally(() => delete pending[vid]));
+}
+async function runDownload(vid, opt) {
+  const quiet = !!opt.quiet, ui = j => { if (!quiet) showProg(j); };
+  if (!quiet) { busy = true; $("addDl").disabled = true; $("blockedDl").disabled = true; $("err").textContent = ""; }
+  ui({ status: "running", phase: "Colab에 요청 보내는 중" });
   try {
     const { job_id } = await api("/api/download", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -366,30 +400,94 @@ async function download(link) {
     while (true) {
       await new Promise(r => setTimeout(r, 800));
       job = await api("/api/jobs/" + job_id);
-      showProg(job);
+      ui(job);
       if (job.status === "done") break;
       if (job.status === "error") throw new Error(job.error);
     }
     const e = job.entry;
     items = items.filter(x => !(x.type === "srv" && x.file === e.file));
-    items.push({ type: "srv", file: e.file, vid: e.id, title: e.title, size: e.size, height: e.height });
-    $("url").value = ""; $("prog").style.display = "none";
+    const it = { type: "srv", file: e.file, vid: e.id, title: e.title, size: e.size, height: e.height };
+    items.push(it);
+    if (!quiet) { $("prog").style.display = "none"; }
     $("srvText").textContent = `${server.kernel ? "Colab 안에서 실행 중" : "연결됨"} · 받은 영상 ${items.filter(x => x.type === "srv").length}개`;
-    render(); play(items.length - 1);
+    render();
+    if (opt.play !== false) play(items.length - 1);
+    return it;
   } catch (e) {
-    $("progM").textContent = "실패"; $("bar").classList.remove("indet");
-    $("err").textContent = e.message;
+    if (!quiet) { $("progM").textContent = "실패"; $("bar").classList.remove("indet"); $("err").textContent = e.message; }
+    return null;
   } finally {
-    busy = false; $("blockedDl").disabled = false;
-    $("addDl").disabled = !$("srvDot").classList.contains("ok");
+    if (!quiet) {
+      busy = false; $("blockedDl").disabled = false;
+      $("addDl").disabled = !$("srvDot").classList.contains("ok");
+    }
   }
 }
 
+// ---------- 검색 / 추천 ----------
+const fmtDur = s => { if (!s) return ""; s = Math.round(s); const m = Math.floor(s / 60); return m + ":" + String(s % 60).padStart(2, "0"); };
+const played = new Set();
+function rows(list) {
+  return list.map(r => `
+    <div class="row${played.has(r.id) ? " done" : ""}" data-vid="${esc(r.id)}" data-title="${esc(r.title)}">
+      <div class="th" style="background-image:url('https://i.ytimg.com/vi/${esc(r.id)}/mqdefault.jpg')"></div>
+      <div><div class="t">${esc(r.title)}</div><div class="s">${esc(r.channel)}${r.duration ? " · " + fmtDur(r.duration) : ""}</div></div>
+    </div>`).join("");
+}
+function pickRow(e) {
+  const r = e.target.closest(".row"); if (!r) return;
+  if (server) download(r.dataset.vid);
+  else { items.push({ type: "yt", vid: r.dataset.vid, title: r.dataset.title }); save(); render(); play(items.length - 1); }
+}
+$("results").addEventListener("click", pickRow);
+$("recs").addEventListener("click", pickRow);
+
+async function search(q) {
+  if (!server) { $("err").textContent = "검색은 Colab에서 열었을 때만 돼요. 링크는 '바로 재생'으로 넣을 수 있어요."; return; }
+  $("err").textContent = ""; $("results").innerHTML = '<div class="m">검색 중…</div>';
+  try {
+    const d = await api("/api/search?q=" + encodeURIComponent(q));
+    $("results").innerHTML = d.items.length ? rows(d.items) : '<div class="m">결과가 없어요.</div>';
+  } catch (e) { $("results").innerHTML = ""; $("err").textContent = e.message; }
+}
+
+let autoRec = true, recFor = null, recList = [];
+const recCache = {};
+async function loadRecs(vid) {
+  if (!server || !vid || recFor === vid) return;
+  recFor = vid; $("recBox").style.display = "";
+  $("recMsg").textContent = "추천 불러오는 중…"; $("recs").innerHTML = "";
+  try {
+    const list = recCache[vid] || (recCache[vid] = (await api("/api/mix?id=" + vid)).items);
+    if (recFor !== vid) return;
+    recList = list; $("recMsg").textContent = list.length ? "" : "추천이 없어요.";
+    $("recs").innerHTML = rows(list);
+    prefetchNext();
+  } catch (e) { if (recFor === vid) $("recMsg").textContent = e.message; }
+}
+function nextRec() {
+  const inList = new Set(items.map(x => x.vid));
+  return recList.find(r => !played.has(r.id) && !inList.has(r.id))
+      || recList.find(r => !played.has(r.id));
+}
+// 지금 곡이 목록의 마지막이면, 다음 추천곡을 미리 받아서 목록 끝에 붙여 둔다
+function prefetchNext() {
+  if (!autoRec || !server || cur !== items.length - 1 || shuffle || repeat !== "off") return;
+  const r = nextRec(); if (r && !pending[r.id]) download(r.id, { play: false, quiet: true });
+}
+$("autoRec").onclick = () => {
+  autoRec = !autoRec; $("autoRec").textContent = "자동 재생: " + (autoRec ? "켬" : "끔");
+  $("autoRec").classList.toggle("on", autoRec); prefetchNext();
+};
+
 $("addEmbed").onclick = addEmbed;
-$("addDl").onclick = () => download($("url").value);
-$("url").addEventListener("keydown", e => {
-  if (e.key === "Enter") ($("addDl").disabled ? addEmbed : () => download($("url").value))();
-});
+function submit() {
+  const v = $("url").value.trim(); if (!v) return;
+  if (parseYt(v)) { if (server) { download(v); $("url").value = ""; } else addEmbed(); }
+  else search(v);
+}
+$("addDl").onclick = submit;
+$("url").addEventListener("keydown", e => { if (e.key === "Enter") submit(); });
 $("blockedDl").onclick = () => { const it = items[cur]; if (it?.vid) download(it.vid); };
 
 function addFiles(files) {
@@ -442,6 +540,12 @@ const tag = document.createElement("script");
 tag.src = "https://www.youtube.com/iframe_api";
 document.body.appendChild(tag);
 
+$("fs").onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch { $("err").textContent = "이 화면에서는 전체 화면이 막혀 있어요. 영상의 전체 화면 버튼을 쓰거나 키보드의 전체 화면 키를 눌러 주세요."; }
+};
 readHash();
 render();
 connect();
