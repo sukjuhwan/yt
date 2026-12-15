@@ -69,6 +69,17 @@
   .row .s{font-size:11px;color:var(--sub)}
   .m{font-size:12px;color:var(--sub)}
   .m:empty{display:none}
+  .sugwrap{position:relative}
+  .sug{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;background:#1f232c;border:1px solid var(--line);border-radius:10px;overflow:hidden;display:none}
+  .sug div{padding:8px 12px;font-size:14px;cursor:pointer}
+  .sug div.on,.sug div:hover{background:#2a303b}
+  .chrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px;border-radius:8px;cursor:pointer}
+  .chrow:hover{background:#1f232c}
+  .chrow .av{width:44px;height:44px;border-radius:50%;background:#333 center/cover}
+  .chrow .t{font-size:14px;font-weight:600}
+  .chrow .s{font-size:11px;color:var(--sub)}
+  .chrow .go{font-size:11px;color:var(--sub)}
+  .sect{font-size:11px;color:var(--sub);padding:6px 4px 2px}
   .chanh{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:2px 4px 8px}
   .chanh b{font-size:14px;margin-right:auto}
   .chanh .mini{margin-left:0}
@@ -101,7 +112,10 @@
 
     <div class="box add">
       <h2>검색 / 추가</h2>
-      <input id="url" placeholder="곡 검색 · 영상 링크 · 채널 링크(@이름)">
+      <div class="sugwrap">
+        <input id="url" placeholder="곡 검색 · 영상 링크 · 채널 링크(@이름)" autocomplete="off">
+        <div class="sug" id="sug"></div>
+      </div>
       <div class="btns">
         <button class="primary" id="addDl" disabled>검색 · 받기</button>
         <select id="quality" title="받을 화질">
@@ -429,6 +443,8 @@ function pickRow(e) {
 $("results").addEventListener("click", e => {
   const b = e.target.closest("[data-sort]");
   if (b) { chan.sort = b.dataset.sort; renderChannel(); return; }
+  const c = e.target.closest("[data-chan]");
+  if (c) { loadChannel(c.dataset.chan); return; }
   pickRow(e);
 });
 $("recs").addEventListener("click", pickRow);
@@ -462,7 +478,14 @@ async function search(q) {
   $("err").textContent = ""; $("results").innerHTML = '<div class="m">검색 중…</div>';
   try {
     const d = await api("/api/search?q=" + encodeURIComponent(q));
-    $("results").innerHTML = d.items.length ? rows(d.items) : '<div class="m">결과가 없어요.</div>';
+    const ch = (d.channels || []).map(c => `
+      <div class="chrow" data-chan="${esc(c.url)}">
+        <div class="av" style="${c.thumb ? `background-image:url('${esc(c.thumb)}')` : ""}"></div>
+        <div><div class="t">${esc(c.name)}</div><div class="s">채널${c.subs ? " · 구독자 " + fmtViews(c.subs).replace("회", "명") : ""}</div></div>
+        <div class="go">영상 보기 ›</div>
+      </div>`).join("");
+    $("results").innerHTML = (ch ? '<div class="sect">채널</div>' + ch : "")
+      + (d.items.length ? (ch ? '<div class="sect">곡 · 영상</div>' : "") + rows(d.items) : (ch ? "" : '<div class="m">결과가 없어요.</div>'));
   } catch (e) { $("results").innerHTML = ""; $("err").textContent = e.message; }
 }
 
@@ -495,7 +518,34 @@ $("autoRec").onclick = () => {
   $("autoRec").classList.toggle("on", autoRec); prefetchNext();
 };
 
+// ---------- 연관검색어 (자동완성) ----------
+let sugItems = [], sugOn = -1, sugTimer = null, sugSeq = 0;
+function drawSug() {
+  $("sug").innerHTML = sugItems.map((t, i) => `<div data-i="${i}" class="${i === sugOn ? "on" : ""}">${esc(t)}</div>`).join("");
+  $("sug").style.display = sugItems.length ? "block" : "none";
+}
+function hideSug() { sugItems = []; sugOn = -1; drawSug(); }
+$("url").addEventListener("input", () => {
+  clearTimeout(sugTimer);
+  const v = $("url").value.trim();
+  if (!server || !v || parseYt(v) || isChannel(v)) { hideSug(); return; }
+  const my = ++sugSeq;
+  sugTimer = setTimeout(async () => {
+    try {
+      const d = await api("/api/suggest?q=" + encodeURIComponent(v));
+      if (my !== sugSeq || $("url").value.trim() !== v) return;
+      sugItems = d.items || []; sugOn = -1; drawSug();
+    } catch { hideSug(); }
+  }, 250);
+});
+$("sug").addEventListener("mousedown", e => {
+  const d = e.target.closest("[data-i]"); if (!d) return;
+  e.preventDefault(); $("url").value = sugItems[+d.dataset.i]; hideSug(); submit();
+});
+$("url").addEventListener("blur", () => setTimeout(hideSug, 150));
+
 function submit() {
+  hideSug(); sugSeq++;
   const v = $("url").value.trim(); if (!v) return;
   if (!server) { $("err").textContent = "Colab 노트북에서 열어야 받을 수 있어요."; return; }
   if (isChannel(v)) loadChannel(v);
@@ -503,7 +553,17 @@ function submit() {
   else search(v);
 }
 $("addDl").onclick = submit;
-$("url").addEventListener("keydown", e => { if (e.key === "Enter") submit(); });
+$("url").addEventListener("keydown", e => {
+  if (sugItems.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+    e.preventDefault();
+    const n = sugItems.length;
+    sugOn = e.key === "ArrowDown" ? (sugOn + 1 >= n ? -1 : sugOn + 1) : (sugOn - 1 < -1 ? n - 1 : sugOn - 1);
+    if (sugOn >= 0) $("url").value = sugItems[sugOn];
+    drawSug(); return;
+  }
+  if (e.key === "Escape") { hideSug(); return; }
+  if (e.key === "Enter") submit();
+});
 
 function addFiles(files) {
   const start = items.length;
