@@ -297,7 +297,7 @@ function show(v) {
 
 // ---------- 홈 화면 ----------
 const GATE = 150;  // 이만큼 불러올 때마다 한 번 멈추고 경고
-function mkList(items, done, fetcher) { return { items: [...items], done, fetcher, loading: false, gate: GATE, err: null }; }
+function mkList(items, done, fetcher) { return { items: [...items], done, fetcher, loading: false, gate: GATE, err: null, stuck: false, retry: false, empty: 0 }; }
 function videoCard(r) {
   return `<div class="card" data-vid="${esc(r.id)}">
     <div class="thumb" style="background-image:url('${thumbUrl(r.id)}')">${r.duration ? `<span class="dur">${fmtDur(r.duration)}</span>` : ""}${items.some(x => x.vid === r.id && x.type === "srv") ? '<span class="badge">받음</span>' : ""}</div>
@@ -305,7 +305,8 @@ function videoCard(r) {
     <div class="meta">${esc(r.channel || "")}${r.views ? `<br>조회수 ${fmtViews(r.views)}` : ""}</div></div>`;
 }
 function moreHtml(L) {
-  if (L.err) return `<div class="gate"><p>더 불러오지 못했어요. ${esc(L.err)}</p><button class="pill" data-more="retry">다시 시도</button></div>`;
+  if (L.stuck) return `<div class="gate"><p><b>다시 시도해도 같은 곳에서 멈췄어요.</b><br>유튜브가 Colab에는 여기까지만 보여 주는 것 같아요. 지금까지 ${L.items.length}개예요.</p></div>`;
+  if (L.err) return `<div class="gate"><p><b>유튜브에서 다음 영상을 받아 오지 못했어요.</b><br>아직 끝이 아니에요. 다시 시도하면 처음부터 다시 훑어서 이어 받기 때문에 조금 걸릴 수 있어요.<br><span class="meta">${esc(L.err)}</span></p><button class="pill dark" data-more="retry">다시 시도</button></div>`;
   if (L.done) return L.items.length ? '<div class="more">마지막 영상이에요.</div>' : "";
   if (L.items.length >= L.gate) return `<div class="gate"><p><b>영상을 ${L.items.length}개 불러왔어요.</b><br>계속 내리면 더 불러오지만, 많이 불러올수록 Colab과 이 화면이 느려질 수 있어요.</p><button class="pill dark" data-more="gate">계속 불러오기</button></div>`;
   return '<div class="more" id="sentinel">불러오는 중…</div>';
@@ -322,11 +323,17 @@ async function loadMore() {
   if (!L || L.loading || L.done || L.err || L.items.length >= L.gate) return;
   L.loading = true;
   try {
-    const d = await L.fetcher(L.items.length);
+    const d = await L.fetcher(L.items.length, L.retry);
+    L.retry = false;
     const have = new Set(L.items.map(x => x.id));
     const fresh = (d.items || []).filter(x => !have.has(x.id));
     L.items.push(...fresh);
-    L.done = !!d.done || !fresh.length;
+    L.done = !!d.done;  // 진짜 끝은 서버가 '끝'이라고 할 때만
+    if (d.failed) {
+      if (d.failed.startsWith("same:")) L.stuck = true; else L.err = d.failed;
+    } else if (!fresh.length && !L.done && ++L.empty >= 3) {
+      L.err = "새 영상이 계속 오지 않아요.";  // 같은 영상만 되풀이해서 올 때
+    } else if (fresh.length) L.empty = 0;
   } catch (e) { L.err = e.message; }
   L.loading = false;
   if (home.list === L && view === "home") renderHome();
@@ -337,7 +344,10 @@ function chanPanel(c) {
     <div class="row2"><button class="pill dark" data-pop="go">전체 불러오기</button><button class="pill" data-pop="cancel">취소</button></div></div>`;
   if (p.state === "loading") return `<div class="gate warn"><p><b>전체 영상 불러오는 중… 지금까지 ${p.loaded}개</b><br>다 불러오면 조회수 순으로 바뀌어요. 그동안 최신순 목록은 계속 볼 수 있어요.</p>
     <div class="pbar"><div></div></div></div>`;
-  if (p.state === "error") return `<div class="gate"><p>전체 영상을 불러오지 못했어요. ${esc(p.err || "")}</p><button class="pill" data-pop="go">다시 시도</button></div>`;
+  if (p.state === "error") return p.stuck
+    ? `<div class="gate warn"><p><b>다시 시도해도 ${p.loaded}개에서 멈췄어요.</b><br>유튜브가 Colab에는 여기까지만 보여 주는 것 같아요. 지금까지 불러온 ${p.loaded}개만으로 조회수 순을 볼 수 있어요.</p><div class="row2"><button class="pill dark" data-pop="partial">${p.loaded}개로 정렬해서 보기</button></div></div>`
+    : `<div class="gate warn"><p><b>${p.loaded ? p.loaded + "개까지 불러오다 " : ""}유튜브에서 다음 영상을 받아 오지 못했어요.</b><br>다시 시도하면 처음부터 다시 훑어서 이어 받기 때문에 조금 걸릴 수 있어요.<br><span class="meta">${esc(p.err || "")}</span></p>
+      <div class="row2"><button class="pill dark" data-pop="retry">다시 시도</button>${p.loaded ? `<button class="pill" data-pop="partial">${p.loaded}개로 정렬해서 보기</button>` : ""}</div></div>`;
   return "";
 }
 function renderHome() {
@@ -363,7 +373,7 @@ function renderHome() {
     const c = home.chan, L = home.list;
     el.innerHTML = `
       <div class="chhead"><div class="av" style="${c.thumb ? `background-image:url('${esc(c.thumb)}');color:transparent` : ""}">${esc((c.name || "?")[0])}</div>
-        <div><h1>${esc(c.name)}</h1><div class="meta">${c.pop.state === "ready" ? `영상 ${c.pop.loaded}개` : ""}</div></div></div>
+        <div><h1>${esc(c.name)}</h1><div class="meta">${c.pop.state === "ready" ? (c.pop.partial ? `불러온 영상 ${c.pop.loaded}개 기준` : `영상 ${c.pop.loaded}개`) : ""}</div></div></div>
       <div class="chips" style="margin-bottom:20px">
         <button class="chip${c.sort === "new" ? " on" : ""}" data-sort="new">최신순</button>
         <button class="chip${c.sort === "pop" ? " on" : ""}" data-sort="pop">인기순</button>
@@ -388,9 +398,17 @@ function renderHome() {
 }
 $("homeView").addEventListener("click", e => {
   const m = e.target.closest("[data-more]");
-  if (m) { const L = home.list; if (m.dataset.more === "gate") L.gate = L.items.length + GATE; L.err = null; renderHome(); loadMore(); return; }
+  if (m) { const L = home.list; if (m.dataset.more === "gate") L.gate = L.items.length + GATE;
+    if (m.dataset.more === "retry") { L.retry = true; L.empty = 0; } L.err = null; renderHome(); loadMore(); return; }
   const p = e.target.closest("[data-pop]");
-  if (p) { p.dataset.pop === "go" ? startPopular() : (home.chan.pop.state = "none", renderHome()); return; }
+  if (p) {
+    const k = p.dataset.pop;
+    if (k === "go") startPopular(false);
+    else if (k === "retry") startPopular(true);
+    else if (k === "partial") { const c = home.chan; c.pop.state = "ready"; c.pop.partial = true; c.sort = "pop"; home.list = mkList([], false, chanFetcher(c.url, "pop")); renderHome(); loadMore(); }
+    else { home.chan.pop.state = "none"; renderHome(); }
+    return;
+  }
   const s = e.target.closest("[data-sort]");
   if (s) { setSort(s.dataset.sort); return; }
   const c = e.target.closest("[data-chan]");
@@ -424,11 +442,11 @@ async function search(q) {
   try {
     const d = await api("/api/search?q=" + encodeURIComponent(q));
     home = { mode: "search", q, channels: d.channels || [],
-      list: mkList(d.items || [], d.done, start => api(`/api/search/more?q=${encodeURIComponent(q)}&start=${start}&count=20`)) };
+      list: mkList(d.items || [], d.done, (start, retry) => api(`/api/search/more?q=${encodeURIComponent(q)}&start=${start}&count=20${retry ? "&retry=1" : ""}`)) };
   } catch (e) { home = { mode: "loading", text: "검색하지 못했어요: " + e.message }; }
   renderHome();
 }
-const chanFetcher = (url, sort) => start => api(`/api/channel?url=${encodeURIComponent(url)}&start=${start}&count=30&sort=${sort}`);
+const chanFetcher = (url, sort) => (start, retry) => api(`/api/channel?url=${encodeURIComponent(url)}&start=${start}&count=30&sort=${sort}${retry ? "&retry=1" : ""}`);
 async function loadChannel(url, thumb) {
   show("home"); home = { mode: "loading", text: "채널 영상 불러오는 중…" }; renderHome();
   try {
@@ -446,14 +464,15 @@ function setSort(sort) {
   }
   c.sort = sort; home.list = mkList([], false, chanFetcher(c.url, sort)); renderHome(); loadMore();
 }
-async function startPopular() {
+async function startPopular(retry) {
   const c = home.chan; c.pop = { state: "loading", loaded: c.pop.loaded || 0 }; renderHome();
-  try { await api("/api/channel/all", { method: "POST", body: { url: c.url } }); }
+  try { await api("/api/channel/all", { method: "POST", body: { url: c.url, retry } }); }
   catch (e) { c.pop = { state: "error", err: e.message }; renderHome(); return; }
   while (home.chan === c && c.pop.state === "loading") {
     await new Promise(r => setTimeout(r, 1200));
     let st; try { st = await api("/api/channel/status?url=" + encodeURIComponent(c.url)); } catch (e) { st = { error: e.message }; }
-    if (st.error && !st.filling) { c.pop = { state: "error", err: st.error }; break; }
+    if (st.error) { c.pop = { state: "error", err: st.error, loaded: c.pop.loaded }; break; }
+    if (st.failed) { c.pop = { state: "error", err: st.failed.replace(/^same:/, ""), stuck: st.failed.startsWith("same:"), loaded: st.loaded }; break; }
     c.pop.loaded = st.loaded;
     if (st.done) { c.pop.state = "ready"; c.sort = "pop"; home.list = mkList([], false, chanFetcher(c.url, "pop")); break; }
     const box = document.querySelector(".gate.warn b"); if (box && view === "home") box.textContent = `전체 영상 불러오는 중… 지금까지 ${st.loaded}개`;
