@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 호스팅 서버가 referrer를 막아도 유튜브가 페이지 주소를 확인할 수 있게 (오류 153 방지) -->
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>튜브 플레이어</title>
+<style>
+  :root{--bg:#0f1115;--panel:#181b22;--line:#2a2f39;--text:#e8eaed;--sub:#9aa0a6;--accent:#ff4d4d}
+  *{box-sizing:border-box;min-width:0}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+  .wrap{max-width:1200px;margin:0 auto;padding:20px 16px 50px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px}
+  @media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
+  h1{grid-column:1/-1;font-size:20px;margin:0;display:flex;align-items:center;gap:8px}
+  h1 i{width:12px;height:12px;border-radius:50%;background:var(--accent)}
+  .stage{background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9;position:relative}
+  .stage>div,.stage video{position:absolute;inset:0;width:100%;height:100%}
+  .stage iframe{width:100%;height:100%;border:0}
+  .placeholder{display:flex;align-items:center;justify-content:center;color:var(--sub);text-align:center;padding:20px}
+  .now{margin:12px 2px}
+  .now .t{font-size:17px;font-weight:600}
+  .now .s{color:var(--sub);font-size:13px}
+  .ctrl{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  button,input{font:inherit;color:var(--text);background:#0f1115;border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+  button{cursor:pointer}
+  button.on{border-color:var(--accent);color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);font-weight:600;color:#fff}
+  .warn{background:#3a2a12;border:1px solid #6b4a14;color:#ffd38a;border-radius:10px;padding:10px 12px;font-size:13px;margin-top:12px;display:none}
+  .side{display:flex;flex-direction:column;gap:14px}
+  .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .box h2{font-size:14px;margin:0 0 10px;color:var(--sub);font-weight:600}
+  .add{display:flex;gap:6px}
+  .add input{flex:1}
+  .drop{display:block;margin-top:10px;border:1.5px dashed var(--line);border-radius:10px;padding:14px;text-align:center;color:var(--sub);font-size:13px;cursor:pointer}
+  .drop.over{border-color:var(--accent);color:var(--text)}
+  .list{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow-y:auto}
+  .item{display:grid;grid-template-columns:88px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+  .item:hover{background:#1f232c}
+  .item.cur{border-color:var(--accent);background:#221a1c}
+  .th{width:88px;aspect-ratio:16/9;border-radius:5px;background:#000 center/cover;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--sub)}
+  .item .t{font-size:13px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .item .s{font-size:11px;color:var(--sub)}
+  .item .x{padding:4px 8px;font-size:12px;background:transparent}
+  .empty{color:var(--sub);font-size:13px}
+  .blocked{position:absolute;inset:0;z-index:2;background:rgba(10,11,14,.94);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px}
+  .blocked p{margin:0;max-width:460px}
+  .blocked .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .blocked a{color:#fff;background:var(--accent);padding:9px 14px;border-radius:8px;text-decoration:none;font-weight:600}
+  .tag{color:#ff8a8a}
+  .err{color:#ff8a8a;font-size:13px;margin-top:6px;min-height:1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1><i></i>튜브 플레이어</h1>
+
+  <main>
+    <div class="stage" id="stage">
+      <div class="placeholder" id="ph">오른쪽에서 유튜브 링크나 mp4 파일을 추가하세요</div>
+      <div id="yt" style="display:none"></div>
+      <video id="vid" controls playsinline style="display:none"></video>
+      <div class="blocked" id="blocked">
+        <p id="blockedMsg"></p>
+        <div class="row">
+          <a id="openYt" href="#" target="_blank" rel="noopener">유튜브에서 보기</a>
+          <button id="skip">다음 곡</button>
+        </div>
+      </div>
+    </div>
+    <div class="now"><div class="t" id="nowT"></div><div class="s" id="nowS"></div></div>
+    <div class="ctrl">
+      <button id="prev">이전</button>
+      <button id="next">다음</button>
+      <button id="repeat">반복: 끔</button>
+      <button id="shuffle">셔플: 끔</button>
+    </div>
+    <div class="warn" id="fileWarn">
+      이 파일을 컴퓨터에서 바로 열면(file://) 유튜브가 재생을 막을 수 있어요 (오류 153).
+      mp4 재생은 그대로 되고, 유튜브까지 쓰려면 GitHub Pages 같은 곳에 올려서 https 주소로 여세요.
+    </div>
+  </main>
+
+  <aside class="side">
+    <div class="box">
+      <h2>추가하기</h2>
+      <div class="add">
+        <input id="url" placeholder="유튜브 링크">
+        <button class="primary" id="addUrl">추가</button>
+      </div>
+      <div class="err" id="err"></div>
+      <label class="drop" id="drop">
+        mp4 파일을 끌어다 놓거나 눌러서 고르기
+        <input type="file" id="file" accept="video/*,audio/*" multiple hidden>
+      </label>
+    </div>
+    <div class="box">
+      <h2 id="listH">재생 목록</h2>
+      <div class="list" id="list"></div>
+    </div>
+  </aside>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const KEY = "tubePlayer.v1";
+
+// 항목: {type:"yt", vid, title} 또는 {type:"file", url, title, size}
+let items = [];
+let cur = -1, repeat = "off", shuffle = false;
+let ytPlayer = null, ytReady = false, pendingYt = null;
+
+try { items = (JSON.parse(localStorage.getItem(KEY)) || []).filter(x => x.type === "yt"); } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(items.filter(x => x.type === "yt"))); } catch {} };
+
+if (location.protocol === "file:") $("fileWarn").style.display = "block";
+
+function parseYt(text) {
+  let s = text.trim();
+  if (/^[\w-]{11}$/.test(s)) return s;
+  if (!/^https?:\/\//i.test(s)) s = "https://" + s;
+  let u; try { u = new URL(s); } catch { return null; }
+  const h = u.hostname.replace(/^(www|m|music)\./, "");
+  if (h === "youtu.be") return u.pathname.slice(1, 12) || null;
+  if (!["youtube.com", "youtube-nocookie.com"].includes(h)) return null;
+  if (u.searchParams.get("v")) return u.searchParams.get("v");
+  const m = u.pathname.match(/^\/(shorts|embed|live|v)\/([\w-]{11})/);
+  return m ? m[2] : null;
+}
+
+function fmtSize(b){ if(!b) return ""; const u=["B","KB","MB","GB"]; let i=0; while(b>=1024&&i<3){b/=1024;i++} return b.toFixed(1)+u[i]; }
+
+function render() {
+  $("listH").textContent = `재생 목록 (${items.length})`;
+  if (!items.length) { $("list").innerHTML = '<div class="empty">비어 있어요.</div>'; return; }
+  $("list").innerHTML = items.map((it, i) => `
+    <div class="item${i === cur ? " cur" : ""}" data-i="${i}">
+      <div class="th" style="${it.type === "yt" ? `background-image:url('https://i.ytimg.com/vi/${esc(it.vid)}/mqdefault.jpg')` : ""}">${it.type === "file" ? "mp4" : ""}</div>
+      <div><div class="t">${esc(it.title)}</div><div class="s">${it.type === "yt" ? (it.blocked ? '<span class="tag">외부 재생 막힘</span>' : "유튜브") : "내 파일 · " + fmtSize(it.size)}</div></div>
+      <button class="x" data-del="${i}" aria-label="삭제">✕</button>
+    </div>`).join("");
+}
+
+$("list").addEventListener("click", e => {
+  const d = e.target.closest("[data-del]");
+  if (d) { remove(+d.dataset.del); return; }
+  const row = e.target.closest(".item");
+  if (row) play(+row.dataset.i);
+});
+
+function remove(i) {
+  const it = items[i];
+  if (it.type === "file") URL.revokeObjectURL(it.url);
+  items.splice(i, 1);
+  if (i === cur) { stopAll(); cur = -1; showPlaceholder(); }
+  else if (i < cur) cur--;
+  save(); render();
+}
+
+function stopAll() {
+  const v = $("vid"); v.pause(); v.removeAttribute("src"); v.load();
+  if (ytPlayer && ytReady) ytPlayer.stopVideo();
+}
+function showPlaceholder() {
+  $("ph").style.display = "flex"; $("yt").style.display = "none"; $("vid").style.display = "none";
+  $("nowT").textContent = ""; $("nowS").textContent = "";
+}
+
+function play(i) {
+  if (i < 0 || i >= items.length) return;
+  cur = i; const it = items[i];
+  stopAll(); $("ph").style.display = "none"; $("err").textContent = "";
+  $("blocked").style.display = "none";
+  $("nowT").textContent = it.title;
+  $("nowS").textContent = it.type === "yt" ? "유튜브에서 재생 중" : "내 파일 · " + fmtSize(it.size);
+  if (it.type === "file") {
+    $("yt").style.display = "none"; const v = $("vid"); v.style.display = "block";
+    v.src = it.url; v.play().catch(() => {});
+  } else {
+    $("vid").style.display = "none"; $("yt").style.display = "block";
+    if (ytReady) ytPlayer.loadVideoById(it.vid); else pendingYt = it.vid;
+  }
+  render();
+}
+
+function nextIndex(dir) {
+  if (!items.length) return -1;
+  if (shuffle && items.length > 1) { let n; do n = Math.floor(Math.random() * items.length); while (n === cur); return n; }
+  const n = cur + dir;
+  if (n >= items.length) return repeat === "all" ? 0 : -1;
+  if (n < 0) return repeat === "all" ? items.length - 1 : 0;
+  return n;
+}
+function onEnded() {
+  if (repeat === "one") { play(cur); return; }
+  const n = nextIndex(1); if (n >= 0) play(n);
+}
+
+$("vid").addEventListener("ended", onEnded);
+$("skip").onclick = () => { const n = nextIndex(1); if (n >= 0) play(n); };
+$("prev").onclick = () => { const n = nextIndex(-1); if (n >= 0) play(n); };
+$("next").onclick = () => { const n = nextIndex(1); if (n >= 0) play(n); };
+$("repeat").onclick = () => {
+  repeat = { off: "all", all: "one", one: "off" }[repeat];
+  $("repeat").textContent = "반복: " + { off: "끔", all: "전체", one: "한 곡" }[repeat];
+  $("repeat").classList.toggle("on", repeat !== "off");
+};
+$("shuffle").onclick = () => {
+  shuffle = !shuffle; $("shuffle").textContent = "셔플: " + (shuffle ? "켬" : "끔");
+  $("shuffle").classList.toggle("on", shuffle);
+};
+
+function addUrl() {
+  const vid = parseYt($("url").value);
+  if (!vid) { $("err").textContent = "유튜브 영상 링크가 아니에요."; return; }
+  $("err").textContent = "";
+  items.push({ type: "yt", vid, title: "유튜브 영상 (" + vid + ")" });
+  $("url").value = ""; save(); render();
+  if (cur < 0) play(items.length - 1);
+}
+$("addUrl").onclick = addUrl;
+$("url").addEventListener("keydown", e => { if (e.key === "Enter") addUrl(); });
+
+function addFiles(files) {
+  const start = items.length;
+  for (const f of files) {
+    if (!f.type.startsWith("video/") && !f.type.startsWith("audio/") && !/\.(mp4|m4a|webm|mkv|mp3)$/i.test(f.name)) continue;
+    items.push({ type: "file", url: URL.createObjectURL(f), title: f.name.replace(/\.[^.]+$/, ""), size: f.size });
+  }
+  render();
+  if (cur < 0 && items.length > start) play(start);
+}
+$("file").addEventListener("change", e => { addFiles(e.target.files); e.target.value = ""; });
+const drop = $("drop");
+["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => addFiles(e.dataTransfer.files));
+
+// 유튜브 IFrame Player API
+window.onYouTubeIframeAPIReady = () => {
+  ytPlayer = new YT.Player("yt", {
+    width: "100%", height: "100%",
+    playerVars: Object.assign({ playsinline: 1, rel: 0 },
+      location.origin.startsWith("http") ? { origin: location.origin } : {}),
+    events: {
+      onReady: () => { ytReady = true; if (pendingYt) { ytPlayer.loadVideoById(pendingYt); pendingYt = null; } },
+      onStateChange: e => {
+        if (e.data === YT.PlayerState.PLAYING) {
+          const it = items[cur], title = ytPlayer.getVideoData().title;
+          if (it && it.type === "yt" && title && it.title !== title) {
+            it.title = title; $("nowT").textContent = title; save(); render();
+          }
+        }
+        if (e.data === YT.PlayerState.ENDED) onEnded();
+      },
+      onError: e => {
+        const msg = { 2: "잘못된 영상 주소예요.", 5: "이 영상은 재생할 수 없어요.", 100: "삭제됐거나 비공개인 영상이에요.",
+          101: "업로더가 다른 사이트 재생을 막아 둔 영상이에요.", 150: "업로더가 다른 사이트 재생을 막아 둔 영상이에요.",
+          153: "유튜브가 이 페이지 주소를 확인하지 못했어요. https 주소(GitHub Pages 등)로 열어 주세요." }[e.data] || ("재생 오류 " + e.data);
+        $("err").textContent = msg; $("nowS").textContent = msg;
+        const it = items[cur];
+        if (it && it.type === "yt") {
+          if (e.data === 101 || e.data === 150) { it.blocked = true; save(); render(); }
+          $("blockedMsg").textContent = msg + (e.data === 101 || e.data === 150
+            ? " (뮤직비디오·공식 음원에 흔해요. 이 페이지 문제가 아니라서 HTML로는 우회할 수 없어요.)" : "");
+          $("openYt").href = "https://www.youtube.com/watch?v=" + encodeURIComponent(it.vid);
+          $("blocked").style.display = "flex";
+        }
+      }
+    }
+  });
+};
+const tag = document.createElement("script");
+tag.src = "https://www.youtube.com/iframe_api";
+document.body.appendChild(tag);
+
+render();
+}
+</script>
+</body>
+</html>
