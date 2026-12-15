@@ -141,6 +141,8 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(items.filter
 
 // ---------- Colab 서버 연결 ----------
 function readHash() {
+  // Colab 서버가 직접 이 페이지를 보여 줄 때: 같은 주소의 서버를 바로 사용
+  if (window.TUBE_SERVER) { server = { url: location.origin, key: window.TUBE_SERVER.key }; return; }
   const h = new URLSearchParams(location.hash.slice(1));
   if (h.get("server") && h.get("key")) {
     server = { url: h.get("server").replace(/\/+$/, ""), key: h.get("key") };
