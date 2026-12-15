@@ -10,8 +10,10 @@
   :root{color-scheme:light;--bg:#fff;--raised:#fff;--chip:#f2f2f2;--hover:#e5e5e5;--text:#0f0f0f;--sub:#606060;--line:#d3d3d3;--red:#ff0033}
   *{box-sizing:border-box;min-width:0}
   /* 화면 높이 고정: Colab 출력 칸이 내용에 따라 늘었다 줄었다 하지 않게, 스크롤은 안쪽에서만 */
-  html,body{margin:0;background:var(--bg);color:var(--text);height:var(--appH,820px);overflow:hidden}
-  body{font:14px/1.45 Roboto,"Noto Sans KR",Arial,sans-serif;display:flex;flex-direction:column}
+  /* 높이 고정은 html/body가 아니라 #app 상자에: Colab은 이 페이지를 자기 출력 칸 안에 끼워 넣기 때문 */
+  html,body{margin:0;background:var(--bg)}
+  #app{height:var(--appH,820px);display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--text);font:14px/1.45 Roboto,"Noto Sans KR",Arial,sans-serif;position:relative}
+  #app :where(h1,h2,h3,p){color:inherit}
   button,input,select{font:inherit;color:inherit}
   button{cursor:pointer;border:0;background:none}
   svg{width:24px;height:24px;fill:currentColor;flex:none}
@@ -62,6 +64,7 @@
 </style>
 </head>
 <body>
+<div id="app">
 <header>
   <button class="logo" id="home" aria-label="처음으로"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#ff0033"/><rect x="9" y="12" width="3" height="8" rx="1.5" fill="#fff"/><rect x="14.5" y="8" width="3" height="16" rx="1.5" fill="#fff"/><rect x="20" y="11" width="3" height="10" rx="1.5" fill="#fff"/></svg><b>튜브 플레이어</b></button>
   <form class="searchbar" id="sform" autocomplete="off">
@@ -83,7 +86,7 @@
 
 <!-- ========== 홈 / 검색 / 채널 화면 ========== -->
 <style>
-  #homeView{flex:1;overflow-y:auto;padding:12px max(24px,calc((100% - 1280px) / 2)) 60px}
+  #homeView{flex:1;min-height:0;overflow-y:auto;padding:12px max(24px,calc((100% - 1280px) / 2)) 60px}
   .sres{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:16px;padding:8px 0;cursor:pointer;max-width:1100px}
   .sres .t{font-size:18px;line-height:26px;font-weight:400;margin:0 0 4px}
   .sres .meta{font-size:12px;line-height:18px}
@@ -119,7 +122,7 @@
 
 <!-- ========== 시청 화면 ========== -->
 <style>
-  #watchView{flex:1;overflow-y:auto;display:none;align-content:start;grid-template-columns:minmax(0,1fr) 402px;gap:24px;padding:24px max(24px,calc((100% - 1754px) / 2)) 60px}
+  #watchView{flex:1;min-height:0;overflow-y:auto;display:none;align-content:start;grid-template-columns:minmax(0,1fr) 402px;gap:24px;padding:24px max(24px,calc((100% - 1754px) / 2)) 60px}
   @media(max-width:1000px){#watchView{grid-template-columns:minmax(0,1fr);padding:0 0 40px}#watchView .below,#watchView aside{padding:0 12px}}
   .player{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}
   @media(max-width:1000px){.player{border-radius:0}}
@@ -156,7 +159,7 @@
   .compact .ops button{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--sub)}
   .compact .ops button:hover{background:var(--chip);color:var(--text)}
   .compact .ops svg{width:20px;height:20px}
-  .toast{position:fixed;left:16px;bottom:16px;z-index:30;background:#0f0f0f;color:#fff;padding:12px 16px;border-radius:8px;max-width:min(520px,calc(100% - 32px));font-size:14px;display:none;box-shadow:0 4px 16px rgba(0,0,0,.5)}
+  .toast{position:absolute;left:16px;bottom:16px;z-index:30;background:#0f0f0f;color:#fff;padding:12px 16px;border-radius:8px;max-width:min(520px,calc(100% - 32px));font-size:14px;display:none;box-shadow:0 4px 16px rgba(0,0,0,.5)}
 </style>
 <div id="watchView">
   <section>
@@ -196,6 +199,7 @@
   </aside>
 </div>
 <div class="toast" id="toast"></div>
+</div>
 
 <script>
 {
@@ -695,13 +699,13 @@ $("file").addEventListener("change", e => {
   e.target.value = ""; renderSide(); if (items.length > start) play(start);
 });
 $("fs").onclick = async () => {
-  try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); }
+  try { if (document.fullscreenElement) await document.exitFullscreen(); else await $("app").requestFullscreen(); }
   catch { toast("이 화면에서는 전체 화면이 막혀 있어요. 영상의 전체 화면 버튼을 써 주세요."); }
 };
 
 // 높이 고정: 모니터 높이에 맞춘 한 값으로 (전체 화면일 때는 화면 전체)
 function fitHeight() {
-  const h = document.fullscreenElement ? window.innerHeight
+  const h = document.fullscreenElement ? screen.height
     : Math.max(560, Math.min(940, (screen.availHeight || 900) - 190));
   document.documentElement.style.setProperty("--appH", h + "px");
 }
