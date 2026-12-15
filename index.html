@@ -9,8 +9,9 @@
 <style>
   :root{color-scheme:light;--bg:#fff;--raised:#fff;--chip:#f2f2f2;--hover:#e5e5e5;--text:#0f0f0f;--sub:#606060;--line:#d3d3d3;--red:#ff0033}
   *{box-sizing:border-box;min-width:0}
-  html,body{margin:0;background:var(--bg);color:var(--text)}
-  body{font:14px/1.45 Roboto,"Noto Sans KR",Arial,sans-serif;min-height:100vh}
+  /* 화면 높이 고정: Colab 출력 칸이 내용에 따라 늘었다 줄었다 하지 않게, 스크롤은 안쪽에서만 */
+  html,body{margin:0;background:var(--bg);color:var(--text);height:var(--appH,820px);overflow:hidden}
+  body{font:14px/1.45 Roboto,"Noto Sans KR",Arial,sans-serif;display:flex;flex-direction:column}
   button,input,select{font:inherit;color:inherit}
   button{cursor:pointer;border:0;background:none}
   svg{width:24px;height:24px;fill:currentColor;flex:none}
@@ -18,7 +19,7 @@
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
   /* ---------- 헤더 ---------- */
-  header{position:sticky;top:0;z-index:20;height:56px;display:grid;grid-template-columns:auto minmax(0,720px) auto;justify-content:space-between;align-items:center;gap:16px;padding:0 16px;background:var(--bg)}
+  header{position:relative;flex:none;z-index:20;height:56px;display:grid;grid-template-columns:auto minmax(0,720px) auto;justify-content:space-between;align-items:center;gap:16px;padding:0 16px;background:var(--bg)}
   .logo{display:flex;align-items:center;gap:6px;font:700 18px/1 Roboto,"Noto Sans KR",sans-serif;letter-spacing:-.5px;padding:6px 4px}
   .logo .mark{width:28px;height:28px}
   .searchbar{display:flex;position:relative}
@@ -82,7 +83,7 @@
 
 <!-- ========== 홈 / 검색 / 채널 화면 ========== -->
 <style>
-  #homeView{max-width:1280px;margin:0 auto;padding:12px 24px 60px}
+  #homeView{flex:1;overflow-y:auto;padding:12px max(24px,calc((100% - 1280px) / 2)) 60px}
   .sres{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:16px;padding:8px 0;cursor:pointer;max-width:1100px}
   .sres .t{font-size:18px;line-height:26px;font-weight:400;margin:0 0 4px}
   .sres .meta{font-size:12px;line-height:18px}
@@ -118,7 +119,7 @@
 
 <!-- ========== 시청 화면 ========== -->
 <style>
-  #watchView{display:none;grid-template-columns:minmax(0,1fr) 402px;gap:24px;max-width:1754px;margin:0 auto;padding:24px 24px 60px}
+  #watchView{flex:1;overflow-y:auto;display:none;align-content:start;grid-template-columns:minmax(0,1fr) 402px;gap:24px;padding:24px max(24px,calc((100% - 1754px) / 2)) 60px}
   @media(max-width:1000px){#watchView{grid-template-columns:minmax(0,1fr);padding:0 0 40px}#watchView .below,#watchView aside{padding:0 12px}}
   .player{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}
   @media(max-width:1000px){.player{border-radius:0}}
@@ -287,7 +288,7 @@ function show(v) {
   $("homeView").style.display = v === "home" ? "" : "none";
   $("watchView").style.display = v === "watch" ? "grid" : "none";
   if (v === "home") { $("vid").pause(); }
-  window.scrollTo({ top: 0 });
+  $("homeView").scrollTop = 0; $("watchView").scrollTop = 0;
 }
 
 // ---------- 홈 화면 ----------
@@ -309,7 +310,7 @@ let io = null;
 function watchSentinel() {
   io?.disconnect();
   const el = document.getElementById("sentinel"); if (!el) return;
-  io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) loadMore(); }, { rootMargin: "600px 0px" });
+  io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) loadMore(); }, { root: $("homeView"), rootMargin: "600px 0px" });
   io.observe(el);
 }
 async function loadMore() {
@@ -697,6 +698,16 @@ $("fs").onclick = async () => {
   try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); }
   catch { toast("이 화면에서는 전체 화면이 막혀 있어요. 영상의 전체 화면 버튼을 써 주세요."); }
 };
+
+// 높이 고정: 모니터 높이에 맞춘 한 값으로 (전체 화면일 때는 화면 전체)
+function fitHeight() {
+  const h = document.fullscreenElement ? window.innerHeight
+    : Math.max(560, Math.min(940, (screen.availHeight || 900) - 190));
+  document.documentElement.style.setProperty("--appH", h + "px");
+}
+fitHeight();
+document.addEventListener("fullscreenchange", fitHeight);
+window.addEventListener("resize", () => { if (document.fullscreenElement) fitHeight(); });
 
 readServer();
 renderHome(); renderSide();
