@@ -140,7 +140,31 @@ try { items = (JSON.parse(localStorage.getItem(KEY)) || []).filter(x => x.type =
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(items.filter(x => x.type === "yt"))); } catch {} };
 
 // ---------- Colab 서버 연결 ----------
+// Colab 노트북 셀 안에서 열렸을 때: 노트북 커널과 직접 통신 (포트·터널 필요 없음)
+const kernel = window.google?.colab?.kernel || null;
+async function kcall(name, args) {
+  const r = await kernel.invokeFunction(name, args, {});
+  return r.data["application/json"];
+}
+const blobCache = {};
+async function loadBlob(file) {
+  if (blobCache[file]) return blobCache[file];
+  const parts = []; let off = 0, total = 1;
+  while (off < total) {
+    const c = await kcall("tube.chunk", [file, off, 4 * 1024 * 1024]);
+    if (c.error) throw new Error(c.error);
+    total = c.total;
+    const bin = atob(c.data), arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    parts.push(arr); off += arr.length;
+    $("nowS").textContent = `영상 불러오는 중 ${Math.round(off / total * 100)}%`;
+    if (!arr.length) break;
+  }
+  return (blobCache[file] = URL.createObjectURL(new Blob(parts, { type: "video/mp4" })));
+}
+
 function readHash() {
+  if (kernel) { server = { kernel: true }; return; }
   // Colab 서버가 직접 이 페이지를 보여 줄 때: 같은 주소의 서버를 바로 사용
   if (window.TUBE_SERVER) { server = { url: location.origin, key: window.TUBE_SERVER.key }; return; }
   const h = new URLSearchParams(location.hash.slice(1));
@@ -153,6 +177,12 @@ function readHash() {
   }
 }
 const api = (path, opt = {}) => {
+  if (server.kernel) {
+    return kcall("tube.api", [opt.method || "GET", path, opt.body ? JSON.parse(opt.body) : null]).then(d => {
+      if (!d || d.error) throw new Error(d?.error || "Colab 응답 없음");
+      return d;
+    });
+  }
   const sep = path.includes("?") ? "&" : "?";
   return fetch(`${server.url}${path}${sep}key=${encodeURIComponent(server.key)}`, opt).then(async r => {
     const d = await r.json().catch(() => ({}));
@@ -165,7 +195,7 @@ const mediaUrl = file => `${server.url}/media/${encodeURIComponent(file)}?key=${
 function setServerUi(ok, text) {
   $("srvDot").classList.toggle("ok", ok);
   $("srvText").textContent = text;
-  $("srvOff").style.display = server ? "" : "none";
+  $("srvOff").style.display = server && !server.kernel ? "" : "none";
   $("addDl").disabled = !ok || busy;
   $("blockedDl").style.display = ok ? "" : "none";
 }
@@ -179,7 +209,7 @@ async function connect(attempt = 1) {
     const curFile = items[cur]?.file;
     for (const e of d.items) items.push({ type: "srv", file: e.file, vid: e.id, title: e.title, size: e.size, height: e.height });
     if (cur >= items.length) cur = -1;
-    setServerUi(true, `연결됨 · 받은 영상 ${d.items.length}개`);
+    setServerUi(true, `${server.kernel ? "Colab 안에서 실행 중" : "연결됨"} · 받은 영상 ${d.items.length}개`);
     render();
   } catch (e) {
     if (e.message.includes("키")) { setServerUi(false, e.message); return; }
@@ -264,8 +294,15 @@ function play(i) {
   } else {
     if (it.type === "srv" && !server) { $("err").textContent = "서버가 연결돼 있지 않아요."; return; }
     $("yt").style.display = "none"; const v = $("vid"); v.style.display = "block";
-    v.src = it.type === "srv" ? mediaUrl(it.file) : it.url;
-    v.play().catch(() => {});
+    if (it.type === "srv" && server.kernel) {
+      loadBlob(it.file).then(u => {
+        if (items[cur] !== it) return;
+        v.src = u; v.play().catch(() => {}); $("nowS").textContent = sub(it);
+      }).catch(e => { $("err").textContent = "영상을 불러오지 못했어요: " + e.message; });
+    } else {
+      v.src = it.type === "srv" ? mediaUrl(it.file) : it.url;
+      v.play().catch(() => {});
+    }
   }
   render();
 }
@@ -337,7 +374,7 @@ async function download(link) {
     items = items.filter(x => !(x.type === "srv" && x.file === e.file));
     items.push({ type: "srv", file: e.file, vid: e.id, title: e.title, size: e.size, height: e.height });
     $("url").value = ""; $("prog").style.display = "none";
-    $("srvText").textContent = `연결됨 · 받은 영상 ${items.filter(x => x.type === "srv").length}개`;
+    $("srvText").textContent = `${server.kernel ? "Colab 안에서 실행 중" : "연결됨"} · 받은 영상 ${items.filter(x => x.type === "srv").length}개`;
     render(); play(items.length - 1);
   } catch (e) {
     $("progM").textContent = "실패"; $("bar").classList.remove("indet");
