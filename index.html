@@ -5,169 +5,236 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>튜브 플레이어</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <style>
-  :root{--bg:#0f1115;--panel:#181b22;--line:#2a2f39;--text:#e8eaed;--sub:#9aa0a6;--accent:#ff4d4d;--ok:#3ecf8e}
+  :root{--bg:#0f0f0f;--raised:#212121;--chip:#272727;--hover:#3f3f3f;--text:#f1f1f1;--sub:#aaa;--line:#303030;--red:#ff0033}
   *{box-sizing:border-box;min-width:0}
-  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
-  .wrap{max-width:1200px;margin:0 auto;padding:20px 16px 50px;display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:20px}
-  @media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
-  h1{grid-column:1/-1;font-size:20px;margin:0;display:flex;align-items:center;gap:8px}
-  h1 i{width:12px;height:12px;border-radius:50%;background:var(--accent)}
-  .stage{background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9;position:relative}
-  .stage>div,.stage video,.stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-  .placeholder{display:flex;align-items:center;justify-content:center;color:var(--sub);text-align:center;padding:20px}
-  .now{margin:12px 2px}
-  .now .t{font-size:17px;font-weight:600}
-  .now .s{color:var(--sub);font-size:13px}
-  .ctrl{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-  button,input,select{font:inherit;color:var(--text);background:#0f1115;border:1px solid var(--line);border-radius:8px;padding:9px 12px}
-  button{cursor:pointer}
-  button:disabled{opacity:.45;cursor:default}
-  button.on{border-color:var(--accent);color:var(--accent)}
-  button.primary{background:var(--accent);border-color:var(--accent);font-weight:600;color:#fff}
-  .side{display:flex;flex-direction:column;gap:14px}
-  .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
-  .box h2{font-size:14px;margin:0 0 10px;color:var(--sub);font-weight:600;display:flex;align-items:center;gap:6px}
-  .dot{width:9px;height:9px;border-radius:50%;background:#555;display:inline-block}
-  .dot.ok{background:var(--ok)}
-  .srvline{font-size:13px;color:var(--sub);display:flex;justify-content:space-between;align-items:center;gap:8px}
-  .srvline button{padding:5px 9px;font-size:12px}
-  .add input{width:100%}
-  .btns{display:flex;gap:6px;margin-top:8px}
-  .btns button{flex:1}
-  .btns select{padding:6px}
-  .prog{margin-top:10px;display:none}
-  .prog .m{font-size:12px;color:var(--sub)}
-  .bar{height:6px;background:#0f1115;border-radius:3px;overflow:hidden;margin-top:4px}
-  .bar>div{height:100%;width:0;background:var(--accent);transition:width .3s}
-  .bar.indet>div{width:30%;animation:slide 1.1s infinite ease-in-out}
-  @keyframes slide{0%{margin-left:-30%}100%{margin-left:100%}}
+  html,body{margin:0;background:var(--bg);color:var(--text)}
+  body{font:14px/1.45 Roboto,"Noto Sans KR",Arial,sans-serif;min-height:100vh}
+  button,input,select{font:inherit;color:inherit}
+  button{cursor:pointer;border:0;background:none}
+  svg{width:24px;height:24px;fill:currentColor;flex:none}
+  :focus-visible{outline:2px solid #3ea6ff;outline-offset:2px}
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-  .drop{display:block;margin-top:10px;border:1.5px dashed var(--line);border-radius:10px;padding:12px;text-align:center;color:var(--sub);font-size:13px;cursor:pointer}
-  .drop.over{border-color:var(--accent);color:var(--text)}
-  .list{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow-y:auto}
-  .item{display:grid;grid-template-columns:88px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px;border-radius:8px;cursor:pointer;border:1px solid transparent}
-  .item:hover{background:#1f232c}
-  .item.cur{border-color:var(--accent);background:#221a1c}
-  .th{width:88px;aspect-ratio:16/9;border-radius:5px;background:#000 center/cover;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--sub)}
-  .item .t{font-size:13px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-  .item .s{font-size:11px;color:var(--sub)}
-  .item .x{padding:4px 8px;font-size:12px;background:transparent}
-  .acts{display:flex;gap:4px}
-  .empty{color:var(--sub);font-size:13px}
-  .err{color:#ff8a8a;font-size:13px;margin-top:6px;white-space:pre-wrap}
-  .err:empty{display:none}
-  .tag{color:#ff8a8a}
-  .fsbtn,.mini{margin-left:auto;font-size:12px;padding:5px 10px;font-weight:400}
-  .results{margin-top:10px;max-height:42vh}
-  .results:empty{display:none}
-  .row{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;align-items:center;padding:5px;border-radius:8px;cursor:pointer}
-  .row:hover{background:#1f232c}
-  .row .th{width:72px}
-  .row.done{opacity:.5}
-  .row .t{font-size:13px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-  .row .s{font-size:11px;color:var(--sub)}
-  .m{font-size:12px;color:var(--sub)}
-  .m:empty{display:none}
-  .sugwrap{position:relative}
-  .sug{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;background:#1f232c;border:1px solid var(--line);border-radius:10px;overflow:hidden;display:none}
-  .sug div{padding:8px 12px;font-size:14px;cursor:pointer}
-  .sug div.on,.sug div:hover{background:#2a303b}
-  .chrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px;border-radius:8px;cursor:pointer}
-  .chrow:hover{background:#1f232c}
-  .chrow .av{width:44px;height:44px;border-radius:50%;background:#333 center/cover}
-  .chrow .t{font-size:14px;font-weight:600}
-  .chrow .s{font-size:11px;color:var(--sub)}
-  .chrow .go{font-size:11px;color:var(--sub)}
-  .sect{font-size:11px;color:var(--sub);padding:6px 4px 2px}
-  .chanh{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:2px 4px 8px}
-  .chanh b{font-size:14px;margin-right:auto}
-  .chanh .mini{margin-left:0}
+
+  /* ---------- 헤더 ---------- */
+  header{position:sticky;top:0;z-index:20;height:56px;display:grid;grid-template-columns:auto minmax(0,720px) auto;justify-content:space-between;align-items:center;gap:16px;padding:0 16px;background:var(--bg)}
+  .logo{display:flex;align-items:center;gap:6px;font:700 18px/1 Roboto,"Noto Sans KR",sans-serif;letter-spacing:-.5px;padding:6px 4px}
+  .logo .mark{width:28px;height:28px}
+  .searchbar{display:flex;position:relative}
+  .searchbar input{flex:1;height:40px;padding:0 16px;background:#121212;border:1px solid var(--line);border-right:0;border-radius:40px 0 0 40px;font-size:16px;outline:none}
+  .searchbar input:focus{border-color:#1c62b9}
+  .searchbar button{width:64px;height:40px;background:var(--raised);border:1px solid var(--line);border-radius:0 40px 40px 0;display:grid;place-items:center}
+  .searchbar button:hover{background:var(--chip)}
+  .sug{position:absolute;left:0;right:64px;top:44px;background:var(--raised);border-radius:12px;padding:12px 0;display:none;box-shadow:0 4px 32px rgba(0,0,0,.6)}
+  .sug div{display:flex;align-items:center;gap:14px;padding:6px 18px;font-size:16px;font-weight:500;cursor:pointer}
+  .sug div.on,.sug div:hover{background:var(--hover)}
+  .sug svg{width:20px;height:20px;color:var(--sub)}
+  .tools{display:flex;align-items:center;gap:6px}
+  .iconbtn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center}
+  .iconbtn:hover{background:var(--chip)}
+  .q{height:36px;border-radius:18px;background:var(--chip);border:0;padding:0 10px;font-size:13px}
+  .status{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);padding:0 8px;white-space:nowrap}
+  .status i{width:8px;height:8px;border-radius:50%;background:#666}
+  .status.ok i{background:#2ba640}
+  @media(max-width:720px){header{grid-template-columns:auto minmax(0,1fr) auto;gap:8px;padding:0 8px}.logo b,.status span,.q{display:none}}
+
+  /* ---------- 공통 ---------- */
+  .thumb{position:relative;aspect-ratio:16/9;border-radius:12px;background:#272727 center/cover no-repeat;overflow:hidden}
+  .dur{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.8);font-size:12px;font-weight:500;padding:1px 4px;border-radius:4px}
+  .badge{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.8);font-size:11px;padding:1px 5px;border-radius:4px}
+  .meta{color:var(--sub);font-size:12px}
+  .clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .chips{display:flex;gap:12px;flex-wrap:wrap}
+  .chip{height:32px;padding:0 12px;border-radius:8px;background:var(--chip);font-weight:500}
+  .chip:hover{background:var(--hover)}
+  .chip.on{background:var(--text);color:#0f0f0f}
+  .pill{height:36px;padding:0 16px;border-radius:18px;background:var(--chip);font-weight:500;display:inline-flex;align-items:center;gap:6px}
+  .pill:hover{background:var(--hover)}
+  .pill svg{width:22px;height:22px}
+  .pill.on{background:var(--text);color:#0f0f0f}
+  .pill.white{background:var(--text);color:#0f0f0f}
+  .pill.white:hover{background:#d9d9d9}
+  .msg{color:var(--sub);padding:40px 0;text-align:center;font-size:15px}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1><i></i>튜브 플레이어<button id="fs" class="fsbtn">전체 화면</button></h1>
+<header>
+  <button class="logo" id="home" aria-label="처음으로"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#ff0033"/><rect x="9" y="12" width="3" height="8" rx="1.5" fill="#fff"/><rect x="14.5" y="8" width="3" height="16" rx="1.5" fill="#fff"/><rect x="20" y="11" width="3" height="10" rx="1.5" fill="#fff"/></svg><b>튜브 플레이어</b></button>
+  <form class="searchbar" id="sform" autocomplete="off">
+    <input id="url" placeholder="검색 · 영상 링크 · 채널(@이름)" aria-label="검색">
+    <button type="submit" aria-label="검색"><svg viewBox="0 0 24 24"><path d="M20.87 20.17l-5.59-5.59A7.46 7.46 0 0016.5 9.5a7.5 7.5 0 10-7.5 7.5c1.87 0 3.58-.69 4.89-1.82l5.59 5.59.39-.3.3-.3zM9.5 16a6.5 6.5 0 110-13 6.5 6.5 0 010 13z"/></svg></button>
+    <div class="sug" id="sug"></div>
+  </form>
+  <div class="tools">
+    <div class="status" id="status" title=""><i></i><span id="statusT">연결 확인 중</span></div>
+    <select class="q" id="quality" title="받을 화질">
+      <option value="360">360p</option><option value="480">480p</option>
+      <option value="720" selected>720p</option><option value="1080">1080p</option>
+    </select>
+    <label class="iconbtn" title="내 mp4 파일 열기"><input type="file" id="file" accept="video/*,audio/*" multiple hidden>
+      <svg viewBox="0 0 24 24"><path d="M20 6h-8l-2-2H4a2 2 0 00-2 2v12a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2zm0 12H4V8h16v10z"/></svg></label>
+    <button class="iconbtn" id="fs" title="전체 화면"><svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg></button>
+  </div>
+</header>
 
-  <main>
-    <div class="stage">
-      <div class="placeholder" id="ph">오른쪽에서 곡을 검색하거나 유튜브 링크를 넣어 주세요</div>
-      <video id="vid" controls playsinline style="display:none"></video>
-    </div>
-    <div class="now"><div class="t" id="nowT"></div><div class="s" id="nowS"></div></div>
-    <div class="ctrl">
-      <button id="prev">이전</button>
-      <button id="next">다음</button>
-      <button id="repeat">반복: 끔</button>
-      <button id="shuffle">셔플: 끔</button>
-    </div>
-  </main>
+<!-- ========== 홈 / 검색 / 채널 화면 ========== -->
+<style>
+  #homeView{max-width:1280px;margin:0 auto;padding:12px 24px 60px}
+  .sres{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:16px;padding:8px 0;cursor:pointer;max-width:1100px}
+  .sres .t{font-size:18px;line-height:26px;font-weight:400;margin:0 0 4px}
+  .sres .meta{font-size:12px;line-height:18px}
+  .sres:hover .t{color:#fff}
+  .chres{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr) auto;gap:16px;align-items:center;padding:8px 0 16px;cursor:pointer;max-width:1100px;border-bottom:1px solid var(--line);margin-bottom:8px}
+  .av{border-radius:50%;background:#333 center/cover no-repeat}
+  .chres .av{width:136px;height:136px;margin:0 auto}
+  .chres .t{font-size:18px;font-weight:400}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:40px 16px}
+  .card{cursor:pointer}
+  .card .t{font-size:16px;line-height:22px;font-weight:500;margin:12px 0 4px}
+  .card .acts{display:flex;gap:4px;margin-top:6px}
+  .mini{height:28px;padding:0 10px;border-radius:14px;background:var(--chip);font-size:12px}
+  .mini:hover{background:var(--hover)}
+  .chhead{display:flex;align-items:center;gap:20px;padding:16px 0 20px}
+  .chhead .av{width:96px;height:96px;font:700 36px/96px Roboto,"Noto Sans KR",sans-serif;text-align:center;background:#5c3d99}
+  .chhead h1{margin:0;font-size:32px;line-height:1.15;font-weight:700}
+  .hhead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:8px 0 16px}
+  .hhead h2{margin:0;font-size:20px;font-weight:700}
+  .hero{display:flex;flex-direction:column;align-items:center;gap:14px;padding:12vh 0 40px;text-align:center}
+  .hero .logo{font-size:30px;pointer-events:none}
+  .hero .logo .mark{width:44px;height:44px}
+  .hero p{margin:0;color:var(--sub);font-size:16px}
+  @media(max-width:720px){#homeView{padding:8px 12px 40px}.sres,.chres{grid-template-columns:minmax(0,1fr)}.chres .av{width:80px;height:80px}.sres .t{font-size:16px;line-height:22px}}
+</style>
+<main id="homeView"></main>
 
-  <aside class="side">
-    <div class="box">
-      <h2><span class="dot" id="srvDot"></span>Colab 서버</h2>
-      <div class="srvline"><span id="srvText">연결 안 됨 — Colab 셀을 실행하고 나온 링크로 들어오세요</span>
-        <button id="srvOff" style="display:none">연결 끊기</button></div>
-    </div>
-
-    <div class="box add">
-      <h2>검색 / 추가</h2>
-      <div class="sugwrap">
-        <input id="url" placeholder="곡 검색 · 영상 링크 · 채널 링크(@이름)" autocomplete="off">
-        <div class="sug" id="sug"></div>
+<!-- ========== 시청 화면 ========== -->
+<style>
+  #watchView{display:none;grid-template-columns:minmax(0,1fr) 402px;gap:24px;max-width:1754px;margin:0 auto;padding:24px 24px 60px}
+  @media(max-width:1000px){#watchView{grid-template-columns:minmax(0,1fr);padding:0 0 40px}#watchView .below,#watchView aside{padding:0 12px}}
+  .player{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}
+  @media(max-width:1000px){.player{border-radius:0}}
+  .player video{position:absolute;inset:0;width:100%;height:100%;background:#000}
+  .ov{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#000 center/cover;text-align:center;padding:24px}
+  .ov::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.72)}
+  .ov>*{position:relative}
+  .ov .ph{font-size:16px;font-weight:500}
+  .ov .bar{width:min(360px,70%);height:4px;background:rgba(255,255,255,.2);border-radius:2px;overflow:hidden}
+  .ov .bar div{height:100%;width:0;background:var(--red);transition:width .3s}
+  .ov .bar.indet div{width:30%;animation:slide 1.1s infinite ease-in-out}
+  @keyframes slide{0%{margin-left:-30%}100%{margin-left:100%}}
+  .ov .err{color:#ff8a8a;font-size:13px;max-width:560px;white-space:pre-wrap;max-height:30%;overflow:auto}
+  .below h1{font-size:20px;line-height:28px;font-weight:700;margin:12px 0 8px}
+  .actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .owner{display:flex;align-items:center;gap:12px}
+  .owner .av{width:40px;height:40px;font:500 18px/40px Roboto,"Noto Sans KR",sans-serif;text-align:center;background:#5c3d99}
+  .owner b{font-size:16px;font-weight:500}
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap}
+  .desc{background:var(--chip);border-radius:12px;padding:12px;margin-top:12px;font-size:14px}
+  aside .sidehead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+  .auto{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub);cursor:pointer}
+  .sw{width:36px;height:14px;border-radius:7px;background:#717171;position:relative}
+  .sw::after{content:"";position:absolute;top:-3px;left:-2px;width:20px;height:20px;border-radius:50%;background:#bbb;transition:left .15s}
+  .auto.on .sw{background:#9e9e9e}
+  .auto.on .sw::after{left:18px;background:#fff}
+  .compact{display:grid;grid-template-columns:168px minmax(0,1fr) auto;gap:8px;margin-bottom:8px;cursor:pointer;border-radius:8px;padding:2px}
+  .compact .thumb{border-radius:8px}
+  .compact .t{font-size:14px;line-height:20px;font-weight:500;margin-bottom:4px}
+  .compact.cur{background:#263850}
+  .compact.done{opacity:.55}
+  .compact .ops{display:flex;flex-direction:column;gap:2px}
+  .compact .ops button{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--sub)}
+  .compact .ops button:hover{background:var(--chip);color:var(--text)}
+  .compact .ops svg{width:20px;height:20px}
+  .toast{position:fixed;left:16px;bottom:16px;z-index:30;background:var(--text);color:#0f0f0f;padding:12px 16px;border-radius:8px;max-width:min(520px,calc(100% - 32px));font-size:14px;display:none;box-shadow:0 4px 16px rgba(0,0,0,.5)}
+</style>
+<div id="watchView">
+  <section>
+    <div class="player">
+      <video id="vid" controls playsinline></video>
+      <div class="ov" id="ov">
+        <div class="ph" id="ovPh"></div>
+        <div class="bar" id="ovBar"><div></div></div>
+        <div class="err" id="ovErr"></div>
+        <button class="pill white" id="ovRetry" style="display:none">다시 받기</button>
       </div>
-      <div class="btns">
-        <button class="primary" id="addDl" disabled>검색 · 받기</button>
-        <select id="quality" title="받을 화질">
-          <option value="360">360p</option><option value="480">480p</option>
-          <option value="720" selected>720p</option><option value="1080">1080p</option>
-        </select>
+    </div>
+    <div class="below">
+      <h1 id="wTitle"></h1>
+      <div class="actions">
+        <div class="owner"><div class="av" id="wAv"></div><div><b id="wCh"></b><div class="meta" id="wMeta"></div></div></div>
+        <div class="btnrow">
+          <button class="pill" id="prev" title="이전"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
+          <button class="pill" id="next" title="다음"><svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
+          <button class="pill" id="repeat"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg><span>반복 안 함</span></button>
+          <button class="pill" id="shuffle"><svg viewBox="0 0 24 24"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg><span>셔플</span></button>
+          <button class="pill" id="wSave"><svg viewBox="0 0 24 24"><path d="M17 18v1H6v-1h11zm-.5-6.6l-.7-.7-3.8 3.7V4h-1v10.4l-3.8-3.8-.7.7 5 5 5-4.9z"/></svg><span>저장</span></button>
+        </div>
       </div>
-      <div class="prog" id="prog"><div class="m" id="progM"></div><div class="bar" id="bar"><div></div></div></div>
-      <div class="err" id="err"></div>
-      <div class="list results" id="results"></div>
-      <label class="drop" id="drop">
-        내 mp4 파일 끌어다 놓기 / 눌러서 고르기
-        <input type="file" id="file" accept="video/*,audio/*" multiple hidden>
-      </label>
+      <div class="desc" id="wDesc"></div>
     </div>
-
-    <div class="box" id="recBox" style="display:none">
-      <h2>유튜브 추천 <button id="autoRec" class="mini on">자동 재생: 켬</button></h2>
-      <div class="m" id="recMsg"></div>
-      <div class="list results" id="recs"></div>
+  </section>
+  <aside>
+    <div class="sidehead">
+      <div class="chips">
+        <button class="chip on" data-tab="recs">다음 동영상</button>
+        <button class="chip" data-tab="list" id="listTab">재생 목록</button>
+      </div>
+      <div class="auto on" id="autoRec" role="switch" aria-checked="true" tabindex="0" title="목록이 끝나면 추천 곡을 이어서 재생"><span>자동재생</span><div class="sw"></div></div>
     </div>
-
-    <div class="box">
-      <h2 id="listH">재생 목록</h2>
-      <div class="list" id="list"></div>
-    </div>
+    <div id="side"></div>
   </aside>
 </div>
+<div class="toast" id="toast"></div>
 
 <script>
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const KEY = "tubePlayer.v1", SRV_KEY = "tubePlayer.server";
 const fmtSize = b => { if(!b) return ""; const u=["B","KB","MB","GB"]; let i=0; while(b>=1024&&i<3){b/=1024;i++} return b.toFixed(1)+u[i]; };
+const fmtDur = s => { if (!s) return ""; s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s % 60).padStart(2, "0"); };
+const fmtViews = n => n >= 1e8 ? (n / 1e8).toFixed(1).replace(/\.0$/, "") + "억회"
+  : n >= 1e5 ? Math.round(n / 1e4) + "만회"
+  : n >= 1e4 ? (n / 1e4).toFixed(1).replace(/\.0$/, "") + "만회" : n + "회";
+const thumbUrl = vid => `https://i.ytimg.com/vi/${encodeURIComponent(vid)}/hqdefault.jpg`;
+const ICON = {
+  save: '<svg viewBox="0 0 24 24"><path d="M17 18v1H6v-1h11zm-.5-6.6l-.7-.7-3.8 3.7V4h-1v10.4l-3.8-3.8-.7.7 5 5 5-4.9z"/></svg>',
+  del: '<svg viewBox="0 0 24 24"><path d="M11 17H9V8h2v9zm4-9h-2v9h2V8zm4-4v1h-1v16H6V5H5V4h4V3h6v1h4zm-2 1H7v15h10V5z"/></svg>',
+  search: '<svg viewBox="0 0 24 24"><path d="M20.87 20.17l-5.59-5.59A7.46 7.46 0 0016.5 9.5a7.5 7.5 0 10-7.5 7.5c1.87 0 3.58-.69 4.89-1.82l5.59 5.59.39-.3.3-.3zM9.5 16a6.5 6.5 0 110-13 6.5 6.5 0 010 13z"/></svg>'
+};
+let toastT;
+function toast(m) { $("toast").textContent = m; $("toast").style.display = "block"; clearTimeout(toastT); toastT = setTimeout(() => $("toast").style.display = "none", 5000); }
 
-// 항목 종류: srv(Colab이 받은 mp4) / file(내 파일)
-let items = [], cur = -1, repeat = "off", shuffle = false;
-let server = null; // {url, key}
-let busy = false;
-
-const save = () => {};
-
-// ---------- Colab 서버 연결 ----------
-// Colab 노트북 셀 안에서 열렸을 때: 노트북 커널과 직접 통신 (포트·터널 필요 없음)
+// ---------- 서버 연결 (Colab 노트북 커널 / Colab 포트 / 터널 링크) ----------
 const kernel = window.google?.colab?.kernel || null;
-async function kcall(name, args) {
-  const r = await kernel.invokeFunction(name, args, {});
-  return r.data["application/json"];
+let server = null;
+async function kcall(name, args) { const r = await kernel.invokeFunction(name, args, {}); return r.data["application/json"]; }
+function readServer() {
+  if (kernel) { server = { kernel: true }; return; }
+  if (window.TUBE_SERVER) { server = { url: location.origin, key: window.TUBE_SERVER.key }; return; }
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("server") && h.get("key")) {
+    server = { url: h.get("server").replace(/\/+$/, ""), key: h.get("key") };
+    try { localStorage.setItem("tubePlayer.server", JSON.stringify(server)); } catch {}
+    history.replaceState(null, "", location.pathname);
+  } else { try { server = JSON.parse(localStorage.getItem("tubePlayer.server")); } catch {} }
 }
+function api(path, opt = {}) {
+  if (server.kernel) {
+    return kcall("tube.api", [opt.method || "GET", path, opt.body || null]).then(d => {
+      if (!d || d.error) throw new Error(d?.error || "Colab 응답 없음"); return d;
+    });
+  }
+  const sep = path.includes("?") ? "&" : "?";
+  return fetch(`${server.url}${path}${sep}key=${encodeURIComponent(server.key)}`, {
+    method: opt.method || "GET", headers: opt.body ? { "Content-Type": "application/json" } : {},
+    body: opt.body ? JSON.stringify(opt.body) : undefined
+  }).then(async r => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || `서버 오류 ${r.status}`); return d; });
+}
+const mediaUrl = file => `${server.url}/media/${encodeURIComponent(file)}?key=${encodeURIComponent(server.key)}`;
 const blobCache = {};
-async function loadBlob(file) {
+async function loadBlob(file, onPct) {
   if (blobCache[file]) return blobCache[file];
   const parts = []; let off = 0, total = 1;
   while (off < total) {
@@ -176,72 +243,114 @@ async function loadBlob(file) {
     total = c.total;
     const bin = atob(c.data), arr = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-    parts.push(arr); off += arr.length;
-    $("nowS").textContent = `영상 불러오는 중 ${Math.round(off / total * 100)}%`;
+    parts.push(arr); off += arr.length; onPct?.(Math.round(off / total * 100));
     if (!arr.length) break;
   }
   return (blobCache[file] = URL.createObjectURL(new Blob(parts, { type: "video/mp4" })));
 }
-
-function readHash() {
-  if (kernel) { server = { kernel: true }; return; }
-  // Colab 서버가 직접 이 페이지를 보여 줄 때: 같은 주소의 서버를 바로 사용
-  if (window.TUBE_SERVER) { server = { url: location.origin, key: window.TUBE_SERVER.key }; return; }
-  const h = new URLSearchParams(location.hash.slice(1));
-  if (h.get("server") && h.get("key")) {
-    server = { url: h.get("server").replace(/\/+$/, ""), key: h.get("key") };
-    try { localStorage.setItem(SRV_KEY, JSON.stringify(server)); } catch {}
-    history.replaceState(null, "", location.pathname);
-  } else {
-    try { server = JSON.parse(localStorage.getItem(SRV_KEY)); } catch {}
-  }
+function setStatus(ok, text, tip = "") {
+  $("status").classList.toggle("ok", ok); $("statusT").textContent = text; $("status").title = tip;
 }
-const api = (path, opt = {}) => {
-  if (server.kernel) {
-    return kcall("tube.api", [opt.method || "GET", path, opt.body ? JSON.parse(opt.body) : null]).then(d => {
-      if (!d || d.error) throw new Error(d?.error || "Colab 응답 없음");
-      return d;
-    });
-  }
-  const sep = path.includes("?") ? "&" : "?";
-  return fetch(`${server.url}${path}${sep}key=${encodeURIComponent(server.key)}`, opt).then(async r => {
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || `서버 오류 ${r.status}`);
-    return d;
-  });
-};
-const mediaUrl = file => `${server.url}/media/${encodeURIComponent(file)}?key=${encodeURIComponent(server.key)}`;
-
-function setServerUi(ok, text) {
-  $("srvDot").classList.toggle("ok", ok);
-  $("srvText").textContent = text;
-  $("srvOff").style.display = server && !server.kernel ? "" : "none";
-  $("addDl").disabled = !ok || busy;
-}
-
 async function connect(attempt = 1) {
-  if (!server) { setServerUi(false, "연결 안 됨 — Colab 셀을 실행하고 나온 링크로 들어오세요"); return; }
-  setServerUi(false, attempt === 1 ? "연결하는 중…" : `연결하는 중… (${attempt}/6번째 시도)`);
+  if (!server) { setStatus(false, "연결 안 됨", "Colab 노트북에서 열어 주세요"); renderHome(); return; }
   try {
     const d = await api("/api/library");
     items = items.filter(x => x.type !== "srv");
-    const curFile = items[cur]?.file;
-    for (const e of d.items) items.push({ type: "srv", file: e.file, vid: e.id, title: e.title, size: e.size, height: e.height });
-    if (cur >= items.length) cur = -1;
-    setServerUi(true, `${server.kernel ? "Colab 안에서 실행 중" : "연결됨"} · 받은 영상 ${d.items.length}개`);
-    render();
+    for (const e of d.items) items.push({ type: "srv", file: e.file, vid: e.id, title: e.title, channel: e.uploader, size: e.size, height: e.height, duration: e.duration });
+    setStatus(true, server.kernel ? "Colab 연결됨" : "서버 연결됨");
+    renderHome(); renderSide();
   } catch (e) {
-    if (e.message.includes("키")) { setServerUi(false, e.message); return; }
-    // 막 만든 터널은 몇 초~수십 초 뒤에 열리기도 해서 잠깐 기다렸다 다시 시도
-    if (attempt < 6) { setTimeout(() => connect(attempt + 1), 5000); return; }
-    setServerUi(false, "서버에 연결하지 못했어요 — Colab이 켜져 있다면 학교 네트워크가 연결 주소를 막고 있을 수 있어요");
+    if (!e.message.includes("키") && attempt < 6) { setStatus(false, "연결 중…"); setTimeout(() => connect(attempt + 1), 4000); return; }
+    setStatus(false, "연결 안 됨", e.message); renderHome();
   }
 }
-$("srvOff").onclick = () => {
-  server = null; try { localStorage.removeItem(SRV_KEY); } catch {}
-  items = items.filter(x => x.type !== "srv"); cur = -1; showPlaceholder(); render(); connect();
-};
 
+// ---------- 상태 ----------
+let items = [], cur = -1, repeat = "off", shuffle = false, autoRec = true;
+let view = "home", home = { mode: "library" };  // library | search | channel | loading
+let loading = null;  // 받는 중인 영상 {vid,title,channel,phase,percent,error}
+const played = new Set(), pending = {}, recCache = {};
+let recFor = null, recList = [], recMsg = "", sideTab = "recs";
+
+function show(v) {
+  view = v;
+  $("homeView").style.display = v === "home" ? "" : "none";
+  $("watchView").style.display = v === "watch" ? "grid" : "none";
+  if (v === "home") { $("vid").pause(); }
+  window.scrollTo({ top: 0 });
+}
+
+// ---------- 홈 화면 ----------
+function videoCard(r, extra = "") {
+  return `<div class="card" data-vid="${esc(r.id)}">
+    <div class="thumb" style="background-image:url('${thumbUrl(r.id)}')">${r.duration ? `<span class="dur">${fmtDur(r.duration)}</span>` : ""}</div>
+    <div class="t clamp">${esc(r.title)}</div>
+    <div class="meta">${esc(r.channel || "")}${r.views ? `<br>조회수 ${fmtViews(r.views)}` : ""}</div>${extra}</div>`;
+}
+function renderHome() {
+  const el = $("homeView");
+  if (home.mode === "loading") { el.innerHTML = `<div class="msg">${esc(home.text)}</div>`; return; }
+  if (home.mode === "search") {
+    const ch = home.channels.map(c => `
+      <div class="chres" data-chan="${esc(c.url)}" data-thumb="${esc(c.thumb)}">
+        <div class="av" style="${c.thumb ? `background-image:url('${esc(c.thumb)}')` : ""}"></div>
+        <div><div class="t">${esc(c.name)}</div><div class="meta">${c.subs ? "구독자 " + fmtViews(c.subs).replace("회", "명") : "채널"}</div></div>
+        <button class="pill white">영상 보기</button>
+      </div>`).join("");
+    const vs = home.items.map(r => `
+      <div class="sres" data-vid="${esc(r.id)}">
+        <div class="thumb" style="background-image:url('${thumbUrl(r.id)}')">${r.duration ? `<span class="dur">${fmtDur(r.duration)}</span>` : ""}${items.some(x => x.vid === r.id && x.type === "srv") ? '<span class="badge">받음</span>' : ""}</div>
+        <div><h3 class="t clamp">${esc(r.title)}</h3><div class="meta">${r.views ? "조회수 " + fmtViews(r.views) : ""}</div>
+          <div class="meta" style="margin-top:12px">${esc(r.channel)}</div></div>
+      </div>`).join("");
+    el.innerHTML = ch + vs || `<div class="msg">"${esc(home.q)}" 검색 결과가 없어요.</div>`;
+    return;
+  }
+  if (home.mode === "channel") {
+    const c = home.chan;
+    const list = c.sort === "pop" ? [...c.items].sort((a, b) => (b.views || 0) - (a.views || 0)) : c.items;
+    el.innerHTML = `
+      <div class="chhead"><div class="av" style="${c.thumb ? `background-image:url('${esc(c.thumb)}');color:transparent` : ""}">${esc((c.name || "?")[0])}</div>
+        <div><h1>${esc(c.name)}</h1><div class="meta">최근 영상 ${c.items.length}개</div></div></div>
+      <div class="chips" style="margin-bottom:24px">
+        <button class="chip${c.sort === "new" ? " on" : ""}" data-sort="new">최신순</button>
+        <button class="chip${c.sort === "pop" ? " on" : ""}" data-sort="pop">인기순</button>
+      </div>
+      ${c.sort === "pop" ? '<div class="meta" style="margin:-12px 0 20px">불러온 최근 영상 중 조회수 순서예요.</div>' : ""}
+      <div class="grid">${list.map(r => videoCard(r)).join("") || '<div class="msg">영상이 없어요.</div>'}</div>`;
+    return;
+  }
+  // library
+  const lib = items.filter(x => x.type === "srv" || x.type === "file");
+  if (!lib.length) {
+    el.innerHTML = `<div class="hero"><span class="logo"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#ff0033"/><rect x="9" y="12" width="3" height="8" rx="1.5" fill="#fff"/><rect x="14.5" y="8" width="3" height="16" rx="1.5" fill="#fff"/><rect x="20" y="11" width="3" height="10" rx="1.5" fill="#fff"/></svg>튜브 플레이어</span>
+      <p>${server ? "위 검색창에서 곡이나 채널을 찾아보세요. 고르면 Colab이 mp4로 받아서 재생해요." : "Colab 노트북에서 열면 검색하고 받을 수 있어요. 지금은 내 mp4 파일만 열 수 있어요."}</p></div>`;
+    return;
+  }
+  el.innerHTML = `<div class="hhead"><h2>받은 영상</h2><span class="meta">${lib.length}개</span></div>
+    <div class="grid">${lib.map(it => `<div class="card" data-idx="${items.indexOf(it)}">
+      <div class="thumb" style="${it.vid ? `background-image:url('${thumbUrl(it.vid)}')` : ""}">${it.duration ? `<span class="dur">${fmtDur(it.duration)}</span>` : ""}</div>
+      <div class="t clamp">${esc(it.title)}</div>
+      <div class="meta">${esc([it.channel || (it.type === "file" ? "내 파일" : ""), fmtSize(it.size)].filter(Boolean).join(" · "))}</div></div>`).join("")}</div>`;
+}
+$("homeView").addEventListener("click", e => {
+  const s = e.target.closest("[data-sort]");
+  if (s) { home.chan.sort = s.dataset.sort; renderHome(); return; }
+  const c = e.target.closest("[data-chan]");
+  if (c) { loadChannel(c.dataset.chan, c.dataset.thumb); return; }
+  const i = e.target.closest("[data-idx]");
+  if (i) { play(+i.dataset.idx); return; }
+  const v = e.target.closest("[data-vid]");
+  if (v) openVideo(v.dataset.vid, metaFor(v.dataset.vid));
+});
+function metaFor(vid) {
+  const pools = [home.items || [], home.chan?.items || [], recList];
+  for (const p of pools) { const r = p.find(x => x.id === vid); if (r) return r; }
+  return { id: vid };
+}
+
+// ---------- 검색 / 채널 ----------
+const isChannel = v => /^@[^\s/?#]+$/.test(v) || /^(https?:\/\/)?(www\.|m\.)?youtube\.com\/(@[^/?#]+|channel\/|c\/|user\/)/i.test(v);
 function parseYt(text) {
   let s = (text || "").trim();
   if (/^[\w-]{11}$/.test(s)) return s;
@@ -254,274 +363,38 @@ function parseYt(text) {
   const m = u.pathname.match(/^\/(shorts|embed|live|v)\/([\w-]{11})/);
   return m ? m[2] : null;
 }
-
-// ---------- 목록 ----------
-function sub(it) {
-  if (it.type === "srv") return `받은 mp4 · ${it.height ? it.height + "p · " : ""}${fmtSize(it.size)}`;
-  return "내 파일 · " + fmtSize(it.size);
-}
-function render() {
-  $("listH").textContent = `재생 목록 (${items.length})`;
-  if (!items.length) { $("list").innerHTML = '<div class="empty">비어 있어요.</div>'; return; }
-  $("list").innerHTML = items.map((it, i) => `
-    <div class="item${i === cur ? " cur" : ""}" data-i="${i}">
-      <div class="th" style="${it.vid ? `background-image:url('https://i.ytimg.com/vi/${esc(it.vid)}/mqdefault.jpg')` : ""}">${it.type === "file" ? "mp4" : ""}</div>
-      <div><div class="t">${esc(it.title)}</div><div class="s">${sub(it)}</div></div>
-      <div class="acts">${it.type === "srv" ? `<button class="x" data-save="${i}" title="이 이름으로 내 컴퓨터에 저장">저장</button>` : ""}<button class="x" data-del="${i}" aria-label="삭제">✕</button></div>
-    </div>`).join("");
-}
-async function saveItem(it) {
-  try {
-    const href = server.kernel ? await loadBlob(it.file) : mediaUrl(it.file) + "&save=1";
-    const a = document.createElement("a");
-    a.href = href; a.download = it.file;  // 파일 이름 = 유튜브 제목.mp4
-    document.body.appendChild(a); a.click(); a.remove();
-    if (items[cur] === it) $("nowS").textContent = sub(it);
-  } catch (e) { $("err").textContent = "저장 실패: " + e.message; }
-}
-$("list").addEventListener("click", e => {
-  const sv = e.target.closest("[data-save]");
-  if (sv) { saveItem(items[+sv.dataset.save]); return; }
-  const d = e.target.closest("[data-del]");
-  if (d) { remove(+d.dataset.del); return; }
-  const row = e.target.closest(".item");
-  if (row) play(+row.dataset.i);
-});
-
-async function remove(i) {
-  const it = items[i];
-  if (it.type === "srv") {
-    try { await api("/api/library/" + encodeURIComponent(it.file), { method: "DELETE" }); }
-    catch (e) { $("err").textContent = "삭제 실패: " + e.message; return; }
-  }
-  if (it.type === "file") URL.revokeObjectURL(it.url);
-  items.splice(i, 1);
-  if (i === cur) { stopAll(); cur = -1; showPlaceholder(); }
-  else if (i < cur) cur--;
-  save(); render();
-}
-
-// ---------- 재생 ----------
-function stopAll() {
-  const v = $("vid"); v.pause(); v.removeAttribute("src"); v.load();
-}
-function showPlaceholder() {
-  $("ph").style.display = "flex"; $("vid").style.display = "none";
-  $("nowT").textContent = ""; $("nowS").textContent = "";
-}
-function play(i) {
-  if (i < 0 || i >= items.length) return;
-  cur = i; const it = items[i];
-  if (it.vid) { played.add(it.vid); loadRecs(it.vid); }
-  stopAll(); $("ph").style.display = "none"; $("err").textContent = "";
-  $("nowT").textContent = it.title;
-  $("nowS").textContent = sub(it);
-  {
-    if (it.type === "srv" && !server) { $("err").textContent = "서버가 연결돼 있지 않아요."; return; }
-    const v = $("vid"); v.style.display = "block";
-    if (it.type === "srv" && server.kernel) {
-      loadBlob(it.file).then(u => {
-        if (items[cur] !== it) return;
-        v.src = u; v.play().catch(() => {}); $("nowS").textContent = sub(it);
-      }).catch(e => { $("err").textContent = "영상을 불러오지 못했어요: " + e.message; });
-    } else {
-      v.src = it.type === "srv" ? mediaUrl(it.file) : it.url;
-      v.play().catch(() => {});
-    }
-  }
-  render();
-}
-$("vid").addEventListener("error", () => {
-  if (items[cur]?.type === "srv") $("err").textContent = "mp4를 불러오지 못했어요. Colab 서버가 꺼졌는지 확인해 주세요.";
-});
-
-function nextIndex(dir) {
-  if (!items.length) return -1;
-  if (shuffle && items.length > 1) { let n; do n = Math.floor(Math.random() * items.length); while (n === cur); return n; }
-  const n = cur + dir;
-  if (n >= items.length) return repeat === "all" ? 0 : -1;
-  if (n < 0) return repeat === "all" ? items.length - 1 : 0;
-  return n;
-}
-function onEnded() {
-  if (repeat === "one") { play(cur); return; }
-  const n = nextIndex(1);
-  if (n >= 0) { play(n); return; }
-  if (autoRec && server) { const r = nextRec(); if (r) download(r.id); }
-}
-$("vid").addEventListener("ended", onEnded);
-$("vid").addEventListener("playing", () => prefetchNext());
-$("prev").onclick = () => { const n = nextIndex(-1); if (n >= 0) play(n); };
-$("next").onclick = () => { const n = nextIndex(1); if (n >= 0) play(n); };
-$("repeat").onclick = () => {
-  repeat = { off: "all", all: "one", one: "off" }[repeat];
-  $("repeat").textContent = "반복: " + { off: "끔", all: "전체", one: "한 곡" }[repeat];
-  $("repeat").classList.toggle("on", repeat !== "off");
-};
-$("shuffle").onclick = () => {
-  shuffle = !shuffle; $("shuffle").textContent = "셔플: " + (shuffle ? "켬" : "끔");
-  $("shuffle").classList.toggle("on", shuffle);
-};
-
-// ---------- 추가 ----------
-function showProg(job) {
-  $("prog").style.display = "block";
-  let t = job.phase || "";
-  if (job.percent != null) t += ` ${job.percent}%`;
-  if (job.speed) t += ` · ${fmtSize(job.speed)}/s`;
-  $("progM").textContent = t;
-  $("bar").classList.toggle("indet", job.percent == null && job.status === "running");
-  $("bar").firstElementChild.style.width = (job.percent ?? 0) + "%";
-}
-
-const pending = {};  // vid -> 진행 중인 다운로드 Promise
-function download(link, opt = {}) {
-  const vid = parseYt(link);
-  if (!server || !vid) { if (!vid) $("err").textContent = "유튜브 영상 링크가 아니에요."; return Promise.resolve(null); }
-  const have = items.findIndex(x => x.type === "srv" && x.vid === vid);
-  if (have >= 0) { if (opt.play !== false) play(have); return Promise.resolve(items[have]); }
-  if (pending[vid]) {  // 이미 받는 중(미리 받기 등)이면 끝나고 재생
-    return pending[vid].then(it => { if (it && opt.play !== false) play(items.indexOf(it)); return it; });
-  }
-  return (pending[vid] = runDownload(vid, opt).finally(() => delete pending[vid]));
-}
-async function runDownload(vid, opt) {
-  const quiet = !!opt.quiet, ui = j => { if (!quiet) showProg(j); };
-  if (!quiet) { busy = true; $("addDl").disabled = true; $("err").textContent = ""; }
-  ui({ status: "running", phase: "Colab에 요청 보내는 중" });
-  try {
-    const { job_id } = await api("/api/download", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url: "https://www.youtube.com/watch?v=" + vid, quality: $("quality").value, cookie_mode: "auto" })
-    });
-    let job;
-    while (true) {
-      await new Promise(r => setTimeout(r, 800));
-      job = await api("/api/jobs/" + job_id);
-      ui(job);
-      if (job.status === "done") break;
-      if (job.status === "error") throw new Error(job.error);
-    }
-    const e = job.entry;
-    items = items.filter(x => !(x.type === "srv" && x.file === e.file));
-    const it = { type: "srv", file: e.file, vid: e.id, title: e.title, size: e.size, height: e.height };
-    items.push(it);
-    if (!quiet) { $("prog").style.display = "none"; }
-    $("srvText").textContent = `${server.kernel ? "Colab 안에서 실행 중" : "연결됨"} · 받은 영상 ${items.filter(x => x.type === "srv").length}개`;
-    render();
-    if (opt.play !== false) play(items.length - 1);
-    return it;
-  } catch (e) {
-    if (!quiet) { $("progM").textContent = "실패"; $("bar").classList.remove("indet"); $("err").textContent = e.message; }
-    return null;
-  } finally {
-    if (!quiet) {
-      busy = false;
-      $("addDl").disabled = !$("srvDot").classList.contains("ok");
-    }
-  }
-}
-
-// ---------- 검색 / 추천 ----------
-const fmtDur = s => { if (!s) return ""; s = Math.round(s); const m = Math.floor(s / 60); return m + ":" + String(s % 60).padStart(2, "0"); };
-const played = new Set();
-const fmtViews = n => n >= 1e8 ? (n / 1e8).toFixed(1).replace(/\.0$/, "") + "억회"
-  : n >= 1e5 ? Math.round(n / 1e4) + "만회"
-  : n >= 1e4 ? (n / 1e4).toFixed(1).replace(/\.0$/, "") + "만회" : n + "회";
-function rows(list) {
-  return list.map(r => `
-    <div class="row${played.has(r.id) ? " done" : ""}" data-vid="${esc(r.id)}" data-title="${esc(r.title)}">
-      <div class="th" style="background-image:url('https://i.ytimg.com/vi/${esc(r.id)}/mqdefault.jpg')"></div>
-      <div><div class="t">${esc(r.title)}</div><div class="s">${esc(r.channel)}${r.duration ? " · " + fmtDur(r.duration) : ""}${r.views ? " · 조회수 " + fmtViews(r.views) : ""}</div></div>
-    </div>`).join("");
-}
-function pickRow(e) {
-  const r = e.target.closest(".row"); if (!r) return;
-  if (server) download(r.dataset.vid);
-  else $("err").textContent = "Colab 노트북에서 열어야 받을 수 있어요.";
-}
-$("results").addEventListener("click", e => {
-  const b = e.target.closest("[data-sort]");
-  if (b) { chan.sort = b.dataset.sort; renderChannel(); return; }
-  const c = e.target.closest("[data-chan]");
-  if (c) { loadChannel(c.dataset.chan); return; }
-  pickRow(e);
-});
-$("recs").addEventListener("click", pickRow);
-
-// ---------- 채널 ----------
-let chan = null;  // {name, items, sort}
-const isChannel = v => /^@[^\s/?#]+$/.test(v) ||
-  /^(https?:\/\/)?(www\.|m\.)?youtube\.com\/(@[^/?#]+|channel\/|c\/|user\/)/i.test(v);
-function renderChannel() {
-  const list = chan.sort === "pop"
-    ? [...chan.items].sort((a, b) => (b.views || 0) - (a.views || 0))
-    : chan.items;
-  $("results").innerHTML = `
-    <div class="chanh"><b>${esc(chan.name)}</b>
-      <button class="mini${chan.sort === "new" ? " on" : ""}" data-sort="new">최신순</button>
-      <button class="mini${chan.sort === "pop" ? " on" : ""}" data-sort="pop">인기순</button></div>
-    ${chan.sort === "pop" ? '<div class="m" style="padding:0 4px 6px">최근 영상 ' + chan.items.length + '개 중 조회수 순</div>' : ""}
-    ${list.length ? rows(list) : '<div class="m">영상이 없어요.</div>'}`;
-}
-async function loadChannel(v) {
-  $("err").textContent = ""; $("results").innerHTML = '<div class="m">채널 영상 불러오는 중…</div>';
-  try {
-    const d = await api("/api/channel?url=" + encodeURIComponent(v));
-    chan = { name: d.name, items: d.items, sort: "new" };
-    renderChannel();
-  } catch (e) { $("results").innerHTML = ""; $("err").textContent = e.message; }
-}
-
 async function search(q) {
-  if (!server) { $("err").textContent = "검색은 Colab에서 열었을 때만 돼요. 링크는 '바로 재생'으로 넣을 수 있어요."; return; }
-  $("err").textContent = ""; $("results").innerHTML = '<div class="m">검색 중…</div>';
+  show("home"); home = { mode: "loading", text: "검색 중…" }; renderHome();
   try {
     const d = await api("/api/search?q=" + encodeURIComponent(q));
-    const ch = (d.channels || []).map(c => `
-      <div class="chrow" data-chan="${esc(c.url)}">
-        <div class="av" style="${c.thumb ? `background-image:url('${esc(c.thumb)}')` : ""}"></div>
-        <div><div class="t">${esc(c.name)}</div><div class="s">채널${c.subs ? " · 구독자 " + fmtViews(c.subs).replace("회", "명") : ""}</div></div>
-        <div class="go">영상 보기 ›</div>
-      </div>`).join("");
-    $("results").innerHTML = (ch ? '<div class="sect">채널</div>' + ch : "")
-      + (d.items.length ? (ch ? '<div class="sect">곡 · 영상</div>' : "") + rows(d.items) : (ch ? "" : '<div class="m">결과가 없어요.</div>'));
-  } catch (e) { $("results").innerHTML = ""; $("err").textContent = e.message; }
+    home = { mode: "search", q, items: d.items || [], channels: d.channels || [] };
+  } catch (e) { home = { mode: "loading", text: "검색하지 못했어요: " + e.message }; }
+  renderHome();
 }
-
-let autoRec = true, recFor = null, recList = [];
-const recCache = {};
-async function loadRecs(vid) {
-  if (!server || !vid || recFor === vid) return;
-  recFor = vid; $("recBox").style.display = "";
-  $("recMsg").textContent = "추천 불러오는 중…"; $("recs").innerHTML = "";
+async function loadChannel(v, thumb) {
+  show("home"); home = { mode: "loading", text: "채널 영상 불러오는 중…" }; renderHome();
   try {
-    const list = recCache[vid] || (recCache[vid] = (await api("/api/mix?id=" + vid)).items);
-    if (recFor !== vid) return;
-    recList = list; $("recMsg").textContent = list.length ? "" : "추천이 없어요.";
-    $("recs").innerHTML = rows(list);
-    prefetchNext();
-  } catch (e) { if (recFor === vid) $("recMsg").textContent = e.message; }
+    const d = await api("/api/channel?url=" + encodeURIComponent(v));
+    home = { mode: "channel", chan: { name: d.name, items: d.items, sort: "new", thumb: thumb || "" } };
+  } catch (e) { home = { mode: "loading", text: e.message }; }
+  renderHome();
 }
-function nextRec() {
-  const inList = new Set(items.map(x => x.vid));
-  return recList.find(r => !played.has(r.id) && !inList.has(r.id))
-      || recList.find(r => !played.has(r.id));
+function submit() {
+  hideSug(); sugSeq++;
+  const v = $("url").value.trim(); if (!v) return;
+  if (!server) { toast("Colab 노트북에서 열어야 검색하고 받을 수 있어요."); return; }
+  if (isChannel(v)) loadChannel(v);
+  else if (parseYt(v)) openVideo(parseYt(v), { id: parseYt(v) });
+  else search(v);
+  $("url").blur();
 }
-// 지금 곡이 목록의 마지막이면, 다음 추천곡을 미리 받아서 목록 끝에 붙여 둔다
-function prefetchNext() {
-  if (!autoRec || !server || cur !== items.length - 1 || shuffle || repeat !== "off") return;
-  const r = nextRec(); if (r && !pending[r.id]) download(r.id, { play: false, quiet: true });
-}
-$("autoRec").onclick = () => {
-  autoRec = !autoRec; $("autoRec").textContent = "자동 재생: " + (autoRec ? "켬" : "끔");
-  $("autoRec").classList.toggle("on", autoRec); prefetchNext();
-};
+$("sform").addEventListener("submit", e => { e.preventDefault(); submit(); });
+$("home").onclick = () => { $("url").value = ""; home = { mode: "library" }; show("home"); renderHome(); };
 
-// ---------- 연관검색어 (자동완성) ----------
+// ---------- 연관검색어 ----------
 let sugItems = [], sugOn = -1, sugTimer = null, sugSeq = 0;
 function drawSug() {
-  $("sug").innerHTML = sugItems.map((t, i) => `<div data-i="${i}" class="${i === sugOn ? "on" : ""}">${esc(t)}</div>`).join("");
+  $("sug").innerHTML = sugItems.map((t, i) => `<div data-i="${i}" class="${i === sugOn ? "on" : ""}">${ICON.search}${esc(t)}</div>`).join("");
   $("sug").style.display = sugItems.length ? "block" : "none";
 }
 function hideSug() { sugItems = []; sugOn = -1; drawSug(); }
@@ -540,54 +413,217 @@ $("url").addEventListener("input", () => {
 });
 $("sug").addEventListener("mousedown", e => {
   const d = e.target.closest("[data-i]"); if (!d) return;
-  e.preventDefault(); $("url").value = sugItems[+d.dataset.i]; hideSug(); submit();
+  e.preventDefault(); $("url").value = sugItems[+d.dataset.i]; submit();
 });
 $("url").addEventListener("blur", () => setTimeout(hideSug, 150));
-
-function submit() {
-  hideSug(); sugSeq++;
-  const v = $("url").value.trim(); if (!v) return;
-  if (!server) { $("err").textContent = "Colab 노트북에서 열어야 받을 수 있어요."; return; }
-  if (isChannel(v)) loadChannel(v);
-  else if (parseYt(v)) { download(v); $("url").value = ""; }
-  else search(v);
-}
-$("addDl").onclick = submit;
 $("url").addEventListener("keydown", e => {
   if (sugItems.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
-    e.preventDefault();
-    const n = sugItems.length;
+    e.preventDefault(); const n = sugItems.length;
     sugOn = e.key === "ArrowDown" ? (sugOn + 1 >= n ? -1 : sugOn + 1) : (sugOn - 1 < -1 ? n - 1 : sugOn - 1);
     if (sugOn >= 0) $("url").value = sugItems[sugOn];
-    drawSug(); return;
-  }
-  if (e.key === "Escape") { hideSug(); return; }
-  if (e.key === "Enter") submit();
+    drawSug();
+  } else if (e.key === "Escape") hideSug();
 });
 
-function addFiles(files) {
-  const start = items.length;
-  for (const f of files) {
-    if (!f.type.startsWith("video/") && !f.type.startsWith("audio/") && !/\.(mp4|m4a|webm|mkv|mp3)$/i.test(f.name)) continue;
-    items.push({ type: "file", url: URL.createObjectURL(f), title: f.name.replace(/\.[^.]+$/, ""), size: f.size });
-  }
-  render();
-  if (items.length > start) play(start);
+// ---------- 받기 ----------
+function openVideo(vid, meta = {}) {
+  if (!server) { toast("Colab 노트북에서 열어야 받을 수 있어요."); return; }
+  const have = items.findIndex(x => x.type === "srv" && x.vid === vid);
+  if (have >= 0) { play(have); return; }
+  loading = { vid, title: meta.title || "", channel: meta.channel || "", views: meta.views, phase: "Colab에 요청 보내는 중", percent: null };
+  cur = -1; $("vid").pause(); $("vid").removeAttribute("src");
+  show("watch"); drawWatch(); drawOverlay(); loadRecs(vid);
+  download(vid, { play: true });
 }
-$("file").addEventListener("change", e => { addFiles(e.target.files); e.target.value = ""; });
-const drop = $("drop");
-["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
-["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
-drop.addEventListener("drop", e => addFiles(e.dataTransfer.files));
-
-$("fs").onclick = async () => {
+function download(vid, opt = {}) {
+  const have = items.findIndex(x => x.type === "srv" && x.vid === vid);
+  if (have >= 0) return Promise.resolve(items[have]);
+  if (!pending[vid]) pending[vid] = runDownload(vid, opt.quiet).finally(() => delete pending[vid]);
+  return pending[vid].then(it => {
+    if (it && opt.play && loading?.vid === vid) play(items.indexOf(it));
+    return it;
+  });
+}
+async function runDownload(vid, quiet) {
+  const ui = j => { if (loading?.vid === vid) { Object.assign(loading, { phase: j.phase, percent: j.percent, error: null }); drawOverlay(); } };
   try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await document.documentElement.requestFullscreen();
-  } catch { $("err").textContent = "이 화면에서는 전체 화면이 막혀 있어요. 영상의 전체 화면 버튼을 쓰거나 키보드의 전체 화면 키를 눌러 주세요."; }
+    const { job_id } = await api("/api/download", { method: "POST",
+      body: { url: "https://www.youtube.com/watch?v=" + vid, quality: $("quality").value, cookie_mode: "auto" } });
+    let job;
+    while (true) {
+      await new Promise(r => setTimeout(r, 800));
+      job = await api("/api/jobs/" + job_id); ui(job);
+      if (job.status === "done") break;
+      if (job.status === "error") throw new Error(job.error);
+    }
+    const e = job.entry;
+    const it = { type: "srv", file: e.file, vid: e.id, title: e.title, channel: e.uploader, size: e.size, height: e.height, duration: e.duration };
+    items = items.filter(x => !(x.type === "srv" && x.file === e.file));
+    items.push(it); renderSide(); if (view === "home") renderHome();
+    return it;
+  } catch (e) {
+    if (loading?.vid === vid) { loading.error = e.message; drawOverlay(); }
+    else if (!quiet) toast("받지 못했어요: " + e.message.slice(0, 120));
+    return null;
+  }
+}
+$("ovRetry").onclick = () => { if (loading) { const m = loading; openVideo(m.vid, { title: m.title, channel: m.channel }); } };
+
+// ---------- 시청 화면 ----------
+function drawOverlay() {
+  const ov = $("ov");
+  if (!loading) { ov.style.display = "none"; return; }
+  ov.style.display = "flex";
+  ov.style.backgroundImage = loading.vid ? `url('${thumbUrl(loading.vid)}')` : "none";
+  $("ovPh").textContent = loading.error ? "받지 못했어요" : (loading.phase || "") + (loading.percent != null ? ` ${Math.round(loading.percent)}%` : "");
+  $("ovBar").style.display = loading.error ? "none" : "";
+  $("ovBar").classList.toggle("indet", loading.percent == null);
+  $("ovBar").firstElementChild.style.width = (loading.percent ?? 0) + "%";
+  $("ovErr").textContent = loading.error || "";
+  $("ovRetry").style.display = loading.error ? "" : "none";
+}
+function drawWatch() {
+  const it = cur >= 0 ? items[cur] : null;
+  const t = it?.title || loading?.title || "", ch = it?.channel || loading?.channel || (it?.type === "file" ? "내 파일" : "");
+  $("wTitle").textContent = t;
+  $("wCh").textContent = ch || " ";
+  $("wAv").textContent = (ch || t || "?")[0];
+  $("wMeta").textContent = it ? [it.height ? it.height + "p" : "", fmtSize(it.size)].filter(Boolean).join(" · ") : "";
+  $("wDesc").textContent = it ? (it.type === "srv" ? `파일 이름: ${it.file}` : "내 컴퓨터에서 연 파일이에요.") : "Colab에서 mp4로 받는 중이에요. 다 받으면 바로 재생돼요.";
+  $("wSave").style.display = it?.type === "srv" ? "" : "none";
+}
+function play(i) {
+  if (i < 0 || i >= items.length) return;
+  cur = i; const it = items[i]; loading = null;
+  if (it.vid) { played.add(it.vid); loadRecs(it.vid); }
+  show("watch"); drawWatch(); drawOverlay(); renderSide();
+  const v = $("vid");
+  if (it.type === "srv" && server?.kernel) {
+    v.removeAttribute("src");
+    loading = { vid: it.vid, title: it.title, phase: "영상 불러오는 중", percent: 0 }; drawOverlay();
+    loadBlob(it.file, p => { if (items[cur] === it && loading) { loading.percent = p; drawOverlay(); } }).then(u => {
+      if (items[cur] !== it) return;
+      loading = null; drawOverlay(); v.src = u; v.play().catch(() => {});
+    }).catch(e => { if (items[cur] === it) { loading.error = "영상을 불러오지 못했어요: " + e.message; drawOverlay(); } });
+  } else {
+    v.src = it.type === "srv" ? mediaUrl(it.file) : it.url;
+    v.play().catch(() => {});
+  }
+}
+function nextIndex(dir) {
+  if (!items.length) return -1;
+  if (shuffle && items.length > 1) { let n; do n = Math.floor(Math.random() * items.length); while (n === cur); return n; }
+  const n = cur + dir;
+  if (n >= items.length) return repeat === "all" ? 0 : -1;
+  if (n < 0) return repeat === "all" ? items.length - 1 : 0;
+  return n;
+}
+function nextRec() {
+  const inList = new Set(items.map(x => x.vid));
+  return recList.find(r => !played.has(r.id) && !inList.has(r.id)) || recList.find(r => !played.has(r.id));
+}
+function goNext() {
+  const n = nextIndex(1);
+  if (n >= 0) { play(n); return; }
+  if (autoRec && server) { const r = nextRec(); if (r) openVideo(r.id, r); }
+}
+$("vid").addEventListener("ended", () => repeat === "one" ? play(cur) : goNext());
+$("vid").addEventListener("playing", () => prefetchNext());
+$("prev").onclick = () => { const n = nextIndex(-1); if (n >= 0) play(n); };
+$("next").onclick = goNext;
+$("repeat").onclick = () => {
+  repeat = { off: "all", all: "one", one: "off" }[repeat];
+  $("repeat").lastChild.textContent = { off: "반복 안 함", all: "전체 반복", one: "한 곡 반복" }[repeat];
+  $("repeat").classList.toggle("on", repeat !== "off");
 };
-readHash();
-render();
+$("shuffle").onclick = () => { shuffle = !shuffle; $("shuffle").classList.toggle("on", shuffle); };
+$("wSave").onclick = () => { const it = items[cur]; if (it) saveItem(it); };
+
+// ---------- 오른쪽: 다음 동영상 / 재생 목록 ----------
+async function loadRecs(vid) {
+  if (!server || !vid || recFor === vid) return;
+  recFor = vid; recList = []; recMsg = "추천 불러오는 중…"; renderSide();
+  try {
+    const list = recCache[vid] || (recCache[vid] = (await api("/api/mix?id=" + vid)).items);
+    if (recFor !== vid) return;
+    recList = list; recMsg = list.length ? "" : "추천이 없어요."; renderSide(); prefetchNext();
+  } catch (e) { if (recFor === vid) { recMsg = e.message; renderSide(); } }
+}
+function prefetchNext() {
+  if (!autoRec || !server || cur !== items.length - 1 || shuffle || repeat !== "off") return;
+  const r = nextRec(); if (r && !pending[r.id]) download(r.id, { quiet: true });
+}
+function renderSide() {
+  $("listTab").textContent = `재생 목록 ${items.length ? items.length : ""}`.trim();
+  document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === sideTab));
+  const el = $("side");
+  if (sideTab === "recs") {
+    if (!server) { el.innerHTML = '<div class="meta">Colab에서 열면 유튜브 추천이 나와요.</div>'; return; }
+    el.innerHTML = (recMsg ? `<div class="meta" style="padding:8px 0">${esc(recMsg)}</div>` : "") + recList.map(r => `
+      <div class="compact${played.has(r.id) ? " done" : ""}" data-vid="${esc(r.id)}">
+        <div class="thumb" style="background-image:url('${thumbUrl(r.id)}')">${r.duration ? `<span class="dur">${fmtDur(r.duration)}</span>` : ""}${items.some(x => x.vid === r.id) ? '<span class="badge">받음</span>' : pending[r.id] ? '<span class="badge">받는 중</span>' : ""}</div>
+        <div><div class="t clamp">${esc(r.title)}</div><div class="meta">${esc(r.channel)}${r.views ? "<br>조회수 " + fmtViews(r.views) : ""}</div></div><div></div>
+      </div>`).join("");
+    return;
+  }
+  el.innerHTML = items.length ? items.map((it, i) => `
+    <div class="compact${i === cur ? " cur" : ""}" data-idx="${i}">
+      <div class="thumb" style="${it.vid ? `background-image:url('${thumbUrl(it.vid)}')` : ""}">${it.duration ? `<span class="dur">${fmtDur(it.duration)}</span>` : ""}</div>
+      <div><div class="t clamp">${esc(it.title)}</div><div class="meta">${esc(it.channel || (it.type === "file" ? "내 파일" : ""))}${it.size ? "<br>" + fmtSize(it.size) : ""}</div></div>
+      <div class="ops">${it.type === "srv" ? `<button data-save="${i}" title="이 이름으로 저장">${ICON.save}</button>` : ""}<button data-del="${i}" title="목록에서 삭제">${ICON.del}</button></div>
+    </div>`).join("") : '<div class="meta">아직 받은 영상이 없어요.</div>';
+}
+document.querySelector("aside .chips").addEventListener("click", e => {
+  const b = e.target.closest("[data-tab]"); if (b) { sideTab = b.dataset.tab; renderSide(); }
+});
+$("side").addEventListener("click", e => {
+  const s = e.target.closest("[data-save]"); if (s) { saveItem(items[+s.dataset.save]); return; }
+  const d = e.target.closest("[data-del]"); if (d) { remove(+d.dataset.del); return; }
+  const i = e.target.closest("[data-idx]"); if (i) { play(+i.dataset.idx); return; }
+  const v = e.target.closest("[data-vid]"); if (v) openVideo(v.dataset.vid, metaFor(v.dataset.vid));
+});
+function toggleAuto() {
+  autoRec = !autoRec; $("autoRec").classList.toggle("on", autoRec);
+  $("autoRec").setAttribute("aria-checked", autoRec); prefetchNext();
+}
+$("autoRec").onclick = toggleAuto;
+$("autoRec").onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleAuto(); } };
+
+async function saveItem(it) {
+  try {
+    const href = server.kernel ? await loadBlob(it.file) : mediaUrl(it.file) + "&save=1";
+    const a = document.createElement("a"); a.href = href; a.download = it.file;
+    document.body.appendChild(a); a.click(); a.remove();
+    toast(`"${it.file}" 저장을 시작했어요. 안 받아지면 Colab 왼쪽 파일 > downloads 에서 받으세요.`);
+  } catch (e) { toast("저장하지 못했어요: " + e.message); }
+}
+async function remove(i) {
+  const it = items[i];
+  if (it.type === "srv") {
+    try { await api("/api/library/" + encodeURIComponent(it.file), { method: "DELETE" }); }
+    catch (e) { toast("삭제하지 못했어요: " + e.message); return; }
+    if (blobCache[it.file]) { URL.revokeObjectURL(blobCache[it.file]); delete blobCache[it.file]; }
+  }
+  if (it.type === "file") URL.revokeObjectURL(it.url);
+  items.splice(i, 1);
+  if (i === cur) { cur = -1; $("vid").pause(); $("vid").removeAttribute("src"); drawWatch(); }
+  else if (i < cur) cur--;
+  renderSide(); if (view === "home") renderHome();
+}
+
+// ---------- 내 파일 / 전체 화면 ----------
+$("file").addEventListener("change", e => {
+  const start = items.length;
+  for (const f of e.target.files) items.push({ type: "file", url: URL.createObjectURL(f), title: f.name.replace(/\.[^.]+$/, ""), size: f.size });
+  e.target.value = ""; renderSide(); if (items.length > start) play(start);
+});
+$("fs").onclick = async () => {
+  try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); }
+  catch { toast("이 화면에서는 전체 화면이 막혀 있어요. 영상의 전체 화면 버튼을 써 주세요."); }
+};
+
+readServer();
+renderHome(); renderSide();
 connect();
 }
 </script>
