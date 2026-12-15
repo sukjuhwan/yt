@@ -69,6 +69,9 @@
   .row .s{font-size:11px;color:var(--sub)}
   .m{font-size:12px;color:var(--sub)}
   .m:empty{display:none}
+  .chanh{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:2px 4px 8px}
+  .chanh b{font-size:14px;margin-right:auto}
+  .chanh .mini{margin-left:0}
 </style>
 </head>
 <body>
@@ -98,7 +101,7 @@
 
     <div class="box add">
       <h2>검색 / 추가</h2>
-      <input id="url" placeholder="곡 이름 검색 또는 유튜브 링크">
+      <input id="url" placeholder="곡 검색 · 영상 링크 · 채널 링크(@이름)">
       <div class="btns">
         <button class="primary" id="addDl" disabled>검색 · 받기</button>
         <select id="quality" title="받을 화질">
@@ -408,11 +411,14 @@ async function runDownload(vid, opt) {
 // ---------- 검색 / 추천 ----------
 const fmtDur = s => { if (!s) return ""; s = Math.round(s); const m = Math.floor(s / 60); return m + ":" + String(s % 60).padStart(2, "0"); };
 const played = new Set();
+const fmtViews = n => n >= 1e8 ? (n / 1e8).toFixed(1).replace(/\.0$/, "") + "억회"
+  : n >= 1e5 ? Math.round(n / 1e4) + "만회"
+  : n >= 1e4 ? (n / 1e4).toFixed(1).replace(/\.0$/, "") + "만회" : n + "회";
 function rows(list) {
   return list.map(r => `
     <div class="row${played.has(r.id) ? " done" : ""}" data-vid="${esc(r.id)}" data-title="${esc(r.title)}">
       <div class="th" style="background-image:url('https://i.ytimg.com/vi/${esc(r.id)}/mqdefault.jpg')"></div>
-      <div><div class="t">${esc(r.title)}</div><div class="s">${esc(r.channel)}${r.duration ? " · " + fmtDur(r.duration) : ""}</div></div>
+      <div><div class="t">${esc(r.title)}</div><div class="s">${esc(r.channel)}${r.duration ? " · " + fmtDur(r.duration) : ""}${r.views ? " · 조회수 " + fmtViews(r.views) : ""}</div></div>
     </div>`).join("");
 }
 function pickRow(e) {
@@ -420,8 +426,36 @@ function pickRow(e) {
   if (server) download(r.dataset.vid);
   else $("err").textContent = "Colab 노트북에서 열어야 받을 수 있어요.";
 }
-$("results").addEventListener("click", pickRow);
+$("results").addEventListener("click", e => {
+  const b = e.target.closest("[data-sort]");
+  if (b) { chan.sort = b.dataset.sort; renderChannel(); return; }
+  pickRow(e);
+});
 $("recs").addEventListener("click", pickRow);
+
+// ---------- 채널 ----------
+let chan = null;  // {name, items, sort}
+const isChannel = v => /^@[^\s/?#]+$/.test(v) ||
+  /^(https?:\/\/)?(www\.|m\.)?youtube\.com\/(@[^/?#]+|channel\/|c\/|user\/)/i.test(v);
+function renderChannel() {
+  const list = chan.sort === "pop"
+    ? [...chan.items].sort((a, b) => (b.views || 0) - (a.views || 0))
+    : chan.items;
+  $("results").innerHTML = `
+    <div class="chanh"><b>${esc(chan.name)}</b>
+      <button class="mini${chan.sort === "new" ? " on" : ""}" data-sort="new">최신순</button>
+      <button class="mini${chan.sort === "pop" ? " on" : ""}" data-sort="pop">인기순</button></div>
+    ${chan.sort === "pop" ? '<div class="m" style="padding:0 4px 6px">최근 영상 ' + chan.items.length + '개 중 조회수 순</div>' : ""}
+    ${list.length ? rows(list) : '<div class="m">영상이 없어요.</div>'}`;
+}
+async function loadChannel(v) {
+  $("err").textContent = ""; $("results").innerHTML = '<div class="m">채널 영상 불러오는 중…</div>';
+  try {
+    const d = await api("/api/channel?url=" + encodeURIComponent(v));
+    chan = { name: d.name, items: d.items, sort: "new" };
+    renderChannel();
+  } catch (e) { $("results").innerHTML = ""; $("err").textContent = e.message; }
+}
 
 async function search(q) {
   if (!server) { $("err").textContent = "검색은 Colab에서 열었을 때만 돼요. 링크는 '바로 재생'으로 넣을 수 있어요."; return; }
@@ -464,7 +498,8 @@ $("autoRec").onclick = () => {
 function submit() {
   const v = $("url").value.trim(); if (!v) return;
   if (!server) { $("err").textContent = "Colab 노트북에서 열어야 받을 수 있어요."; return; }
-  if (parseYt(v)) { download(v); $("url").value = ""; }
+  if (isChannel(v)) loadChannel(v);
+  else if (parseYt(v)) { download(v); $("url").value = ""; }
   else search(v);
 }
 $("addDl").onclick = submit;
