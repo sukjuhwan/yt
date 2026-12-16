@@ -181,7 +181,7 @@
           <button class="pill" id="next" title="다음"><svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
           <button class="pill" id="repeat"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg><span>반복 안 함</span></button>
           <button class="pill" id="shuffle"><svg viewBox="0 0 24 24"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg><span>셔플</span></button>
-          <button class="pill" id="wSave"><svg viewBox="0 0 24 24"><path d="M17 18v1H6v-1h11zm-.5-6.6l-.7-.7-3.8 3.7V4h-1v10.4l-3.8-3.8-.7.7 5 5 5-4.9z"/></svg><span>저장</span></button>
+          <button class="pill" id="wSave"><svg viewBox="0 0 24 24"><path d="M17 18v1H6v-1h11zm-.5-6.6l-.7-.7-3.8 3.7V4h-1v10.4l-3.8-3.8-.7.7 5 5 5-4.9z"/></svg><span id="wSaveT">드라이브에 저장</span></button>
         </div>
       </div>
       <div class="desc" id="wDesc"></div>
@@ -219,7 +219,8 @@ const ICON = {
   search: '<svg viewBox="0 0 24 24"><path d="M20.87 20.17l-5.59-5.59A7.46 7.46 0 0016.5 9.5a7.5 7.5 0 10-7.5 7.5c1.87 0 3.58-.69 4.89-1.82l5.59 5.59.39-.3.3-.3zM9.5 16a6.5 6.5 0 110-13 6.5 6.5 0 010 13z"/></svg>'
 };
 let toastT;
-function toast(m) { $("toast").textContent = m; $("toast").style.display = "block"; clearTimeout(toastT); toastT = setTimeout(() => $("toast").style.display = "none", 5000); }
+document.addEventListener("click", e => { if (e.target.id === "toast") e.target.style.display = "none"; });
+function toast(m, ms = 5000) { $("toast").textContent = m; $("toast").style.display = "block"; clearTimeout(toastT); toastT = setTimeout(() => $("toast").style.display = "none", ms); }
 
 // ---------- Colab 노트북 통신 채널 ----------
 // 이 페이지는 Colab 셀 출력 안에서 열려야 검색·받기가 돼요. (github.io로 직접 열면 내 파일 재생만)
@@ -232,7 +233,7 @@ function api(path, opt = {}) {
   });
 }
 const srvItem = e => ({ type: "srv", file: e.file, vid: e.id, title: e.title, channel: e.uploader, size: e.size,
-  height: e.height, duration: e.duration, mime: e.mime, frag: e.frag, timings: e.timings });
+  height: e.height, duration: e.duration, mime: e.mime, frag: e.frag, timings: e.timings, inDrive: e.in_drive });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function b64ToBytes(b64) {  // 브라우저 내장 기능으로 빠르게 풀기, 안 되면 직접
   try { return new Uint8Array(await (await fetch("data:application/octet-stream;base64," + b64)).arrayBuffer()); }
@@ -591,6 +592,7 @@ function drawWatch() {
   $("wMeta").textContent = it ? [it.height ? it.height + "p" : "", fmtSize(it.size)].filter(Boolean).join(" · ") : "";
   $("wDesc").textContent = it ? (it.type === "srv" ? `파일 이름: ${it.file}` + timingText(it) : "내 컴퓨터에서 연 파일이에요.") : "Colab에서 mp4로 받는 중이에요. 다 받으면 바로 재생돼요.";
   $("wSave").style.display = it?.type === "srv" ? "" : "none";
+  $("wSaveT").textContent = it?.inDrive ? "드라이브에 저장됨" : "드라이브에 저장";
 }
 // ---------- 스트리밍 재생: 파일이 다 오기 전에 앞부분부터 재생 ----------
 let streamTok = 0;
@@ -766,7 +768,7 @@ function renderSide() {
     <div class="compact${i === cur ? " cur" : ""}" data-idx="${i}">
       <div class="thumb" style="${it.vid ? `background-image:url('${thumbUrl(it.vid)}')` : ""}">${it.duration ? `<span class="dur">${fmtDur(it.duration)}</span>` : ""}</div>
       <div><div class="t clamp">${esc(it.title)}</div><div class="meta">${esc(it.channel || (it.type === "file" ? "내 파일" : ""))}${it.size ? "<br>" + fmtSize(it.size) : ""}</div></div>
-      <div class="ops">${it.type === "srv" ? `<button data-save="${i}" title="이 이름으로 저장">${ICON.save}</button>` : ""}<button data-del="${i}" title="목록에서 삭제">${ICON.del}</button></div>
+      <div class="ops">${it.type === "srv" ? `<button data-save="${i}" title="${it.inDrive ? "드라이브에 저장됨" : "드라이브에 저장 (오프라인 보기용)"}">${ICON.save}</button>` : ""}<button data-del="${i}" title="목록에서 삭제">${ICON.del}</button></div>
     </div>`).join("") : '<div class="meta">아직 받은 영상이 없어요.</div>';
 }
 document.querySelector("aside .chips").addEventListener("click", e => {
@@ -785,16 +787,23 @@ function toggleAuto() {
 $("autoRec").onclick = toggleAuto;
 $("autoRec").onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleAuto(); } };
 
+// 저장 = 내 구글 드라이브 '튜브 플레이어' 폴더로 복사 (Colab 화면 안에서는 브라우저 다운로드가 막혀서)
+const OFFLINE_TIP = "크롬북 파일 앱 > Google Drive > 튜브 플레이어 에서 파일을 우클릭하고 '오프라인 사용 가능'(Available offline)을 켜면 인터넷 없이 볼 수 있어요.";
 async function saveItem(it) {
-  if (it.size > 400 * 1024 * 1024) {
-    toast("파일이 커서 이 화면으로 저장하면 멈출 수 있어요. Colab 왼쪽 파일(폴더 아이콘) > downloads 에서 바로 받아 주세요."); return;
-  }
   try {
-    const href = await loadBlob(it.file);
-    const a = document.createElement("a"); a.href = href; a.download = it.file;
-    document.body.appendChild(a); a.click(); a.remove();
-    toast(`"${it.file}" 저장을 시작했어요. 안 받아지면 Colab 왼쪽 파일 > downloads 에서 받으세요.`);
-  } catch (e) { toast("저장하지 못했어요: " + e.message); }
+    let d = await api("/api/save", { method: "POST", body: { file: it.file } });
+    if (d.state === "no_drive") {
+      toast("먼저 노트북의 '4. 구글 드라이브 저장' 셀에서 체크하고 실행해 드라이브를 연결해 주세요. 연결한 뒤 다시 저장을 누르면 돼요.", 12000);
+      return;
+    }
+    if (d.state === "copying") {
+      toast(`"${it.title}" 드라이브에 저장 중…`, 60000);
+      while (d.state === "copying") { await sleep(1000); d = await api("/api/save/status?file=" + encodeURIComponent(it.file)); }
+    }
+    if (d.state === "error") throw new Error(d.error);
+    it.inDrive = true; drawWatch(); renderSide();
+    toast("내 드라이브 > 튜브 플레이어 에 저장했어요. " + OFFLINE_TIP, 15000);
+  } catch (e) { toast("저장하지 못했어요: " + e.message, 8000); }
 }
 async function remove(i) {
   const it = items[i];
