@@ -21,7 +21,7 @@
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
   /* ---------- 헤더 ---------- */
-  header{position:relative;flex:none;z-index:20;height:56px;display:grid;grid-template-columns:auto minmax(0,720px) auto;justify-content:space-between;align-items:center;gap:16px;padding:0 16px;background:var(--bg)}
+  header{position:relative;flex:none;z-index:20;height:56px;display:grid;grid-template-columns:auto auto minmax(0,640px) auto;justify-content:space-between;align-items:center;gap:16px;padding:0 16px;background:var(--bg)}
   .logo{display:flex;align-items:center;gap:6px;font:700 18px/1 Roboto,"Noto Sans KR",sans-serif;letter-spacing:-.5px;padding:6px 4px}
   .logo .mark{width:28px;height:28px}
   .searchbar{display:flex;position:relative}
@@ -40,7 +40,11 @@
   .status{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);padding:0 8px;white-space:nowrap}
   .status i{width:8px;height:8px;border-radius:50%;background:#bbb}
   .status.ok i{background:#2ba640}
-  @media(max-width:720px){header{grid-template-columns:auto minmax(0,1fr) auto;gap:8px;padding:0 8px}.logo b,.status span,.q{display:none}}
+  .seg{display:flex;background:var(--chip);border-radius:18px;padding:3px}
+  .seg button{height:30px;padding:0 14px;border-radius:15px;font-weight:500;font-size:14px;color:var(--sub)}
+  .seg button.on{background:#fff;color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+  #app.music .q{display:none}
+  @media(max-width:720px){header{grid-template-columns:auto auto minmax(0,1fr) auto;gap:8px;padding:0 8px}.logo b,.status span,.q{display:none}.seg button{padding:0 10px}}
 
   /* ---------- 공통 ---------- */
   .thumb{position:relative;aspect-ratio:16/9;border-radius:12px;background:#e5e5e5 center/cover no-repeat;overflow:hidden}
@@ -67,6 +71,9 @@
 <div id="app">
 <header>
   <button class="logo" id="home" aria-label="처음으로"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#ff0033"/><rect x="9" y="12" width="3" height="8" rx="1.5" fill="#fff"/><rect x="14.5" y="8" width="3" height="16" rx="1.5" fill="#fff"/><rect x="20" y="11" width="3" height="10" rx="1.5" fill="#fff"/></svg><b>튜브 플레이어</b></button>
+  <div class="seg" role="tablist" aria-label="모드">
+    <button data-mode="video" class="on" role="tab">동영상</button><button data-mode="music" role="tab">음악</button>
+  </div>
   <form class="searchbar" id="sform" autocomplete="off">
     <input id="url" placeholder="검색 · 영상 링크 · 채널(@이름)" aria-label="검색">
     <button type="submit" aria-label="검색"><svg viewBox="0 0 24 24"><path d="M20.87 20.17l-5.59-5.59A7.46 7.46 0 0016.5 9.5a7.5 7.5 0 10-7.5 7.5c1.87 0 3.58-.69 4.89-1.82l5.59 5.59.39-.3.3-.3zM9.5 16a6.5 6.5 0 110-13 6.5 6.5 0 010 13z"/></svg></button>
@@ -116,6 +123,27 @@
   .hero .logo{font-size:30px;pointer-events:none}
   .hero .logo .mark{width:44px;height:44px}
   .hero p{margin:0;color:var(--sub);font-size:16px}
+  .sq{aspect-ratio:1;border-radius:6px;background:#e5e5e5 center/cover no-repeat}
+  .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:24px 16px}
+  .mcard{cursor:pointer}
+  .mcard .t{font-size:15px;font-weight:500;margin:8px 0 2px}
+  .mrowx{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(150px,180px);gap:16px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x mandatory}
+  .mrowx>*{scroll-snap-align:start}
+  .artist{cursor:pointer;text-align:center}
+  .artist .sq{border-radius:50%}
+  .artist .t{font-size:15px;font-weight:500;margin-top:8px}
+  .sect2{font-size:20px;font-weight:700;margin:24px 0 12px}
+  .song{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:14px;align-items:center;padding:8px;border-radius:8px;cursor:pointer;border-bottom:1px solid #f0f0f0}
+  .song:hover{background:var(--chip)}
+  .song .t{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .song .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .song.num{grid-template-columns:28px 48px minmax(0,1fr) auto}
+  .song .n{color:var(--sub);text-align:center;font-size:14px}
+  .song.now .t{color:var(--red)}
+  .alhead{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:28px;align-items:end;padding:16px 0 24px}
+  .alhead h1{margin:0 0 8px;font-size:32px;line-height:1.15}
+  .alhead .row2{margin-top:16px}
+  @media(max-width:720px){.alhead{grid-template-columns:minmax(0,140px) minmax(0,1fr);gap:16px}.alhead h1{font-size:22px}}
   @media(max-width:720px){#homeView{padding:8px 12px 40px}.sres,.chres{grid-template-columns:minmax(0,1fr)}.chres .av{width:80px;height:80px}.sres .t{font-size:16px;line-height:22px}}
 </style>
 <main id="homeView"></main>
@@ -127,6 +155,14 @@
   .player{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}
   @media(max-width:1000px){.player{border-radius:0}}
   .player video{position:absolute;inset:0;width:100%;height:100%;background:#000}
+  .cover{position:absolute;inset:0;display:none;align-items:center;justify-content:center;overflow:hidden;background:#222}
+  .cover::before{content:"";position:absolute;inset:-40px;background:var(--art) center/cover;filter:blur(40px) brightness(.55)}
+  .cover .art{position:relative;height:82%;aspect-ratio:1;border-radius:8px;background:#333 center/cover;box-shadow:0 8px 32px rgba(0,0,0,.45)}
+  #app.music .cover{display:flex}
+  #app.music .ov::before{display:none}
+  #app.music .compact{grid-template-columns:64px minmax(0,1fr) auto;align-items:center}
+  #app.music .compact .thumb{aspect-ratio:1;border-radius:4px}
+  #app.music .compact .dur{display:none}
   .ov{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#000 center/cover;text-align:center;padding:24px}
   .ov::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.72)}
   .ov>*{position:relative}
@@ -159,12 +195,32 @@
   .compact .ops button{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--sub)}
   .compact .ops button:hover{background:var(--chip);color:var(--text)}
   .compact .ops svg{width:20px;height:20px}
-  .toast{position:absolute;left:16px;bottom:16px;z-index:30;background:#0f0f0f;color:#fff;padding:12px 16px;border-radius:8px;max-width:min(520px,calc(100% - 32px));font-size:14px;display:none;box-shadow:0 4px 16px rgba(0,0,0,.5)}
+  .mbar{flex:none;border-top:1px solid #e5e5e5;background:#fff;position:relative}
+  .mbar[hidden]{display:none}
+  #mSeek{position:absolute;left:0;right:0;top:-7px;width:100%;margin:0;height:14px;background:transparent;-webkit-appearance:none;appearance:none;cursor:pointer}
+  #mSeek::-webkit-slider-runnable-track{height:3px;background:linear-gradient(to right,var(--red) var(--p,0%),#ddd var(--p,0%))}
+  #mSeek::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:var(--red);margin-top:-4.5px;opacity:0}
+  #mSeek:hover::-webkit-slider-thumb,#mSeek:focus-visible::-webkit-slider-thumb{opacity:1}
+  .mrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;height:64px;padding:0 12px}
+  .mctl{display:flex;align-items:center;gap:2px}
+  .iconbtn.big svg{width:32px;height:32px}
+  .mtime{font-size:12px;color:var(--sub);margin-left:8px;white-space:nowrap}
+  .mnow{display:flex;align-items:center;gap:12px;justify-self:center;max-width:560px;width:100%;text-align:left;padding:4px;border-radius:8px}
+  .mnow:hover{background:var(--chip)}
+  .mart{width:40px;height:40px;border-radius:4px;flex:none;background:#e5e5e5 center/cover}
+  .mtxt{min-width:0;display:flex;flex-direction:column}
+  .mtxt b,.mtxt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mtxt b{font-size:14px;font-weight:500}
+  .mtxt span{font-size:12px;color:var(--sub)}
+  .mstate{font-size:12px;color:var(--sub);white-space:nowrap}
+  @media(max-width:720px){.mtime,.mright{display:none}.mrow{grid-template-columns:auto minmax(0,1fr)}}
+  .toast{position:absolute;left:16px;bottom:80px;z-index:30;background:#0f0f0f;color:#fff;padding:12px 16px;border-radius:8px;max-width:min(520px,calc(100% - 32px));font-size:14px;display:none;box-shadow:0 4px 16px rgba(0,0,0,.5)}
 </style>
 <div id="watchView">
   <section>
     <div class="player">
       <video id="vid" controls playsinline></video>
+      <div class="cover" id="cover"><div class="art" id="coverArt"></div></div>
       <div class="ov" id="ov">
         <div class="ph" id="ovPh"></div>
         <div class="bar" id="ovBar"><div></div></div>
@@ -197,6 +253,19 @@
     </div>
     <div id="side"></div>
   </aside>
+</div>
+<div id="mbar" class="mbar" hidden>
+  <input type="range" id="mSeek" min="0" max="1000" value="0" aria-label="재생 위치">
+  <div class="mrow">
+    <div class="mctl">
+      <button class="iconbtn" id="mPrev" title="이전"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
+      <button class="iconbtn big" id="mPlay" title="재생/일시정지"><svg viewBox="0 0 24 24" id="mPlayIcon"><path d="M8 5v14l11-7z"/></svg></button>
+      <button class="iconbtn" id="mNext" title="다음"><svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
+      <span class="mtime" id="mTime">0:00 / 0:00</span>
+    </div>
+    <button class="mnow" id="mNow" title="재생 화면 열기"><span class="mart" id="mArt"></span><span class="mtxt"><b id="mTitle"></b><span id="mSub"></span></span></button>
+    <div class="mright"><span class="mstate" id="mState"></span></div>
+  </div>
 </div>
 <div class="toast" id="toast"></div>
 </div>
@@ -233,7 +302,8 @@ function api(path, opt = {}) {
   });
 }
 const srvItem = e => ({ type: "srv", file: e.file, vid: e.id, title: e.title, channel: e.uploader, size: e.size,
-  height: e.height, duration: e.duration, mime: e.mime, frag: e.frag, timings: e.timings });
+  height: e.height, duration: e.duration, mime: e.mime, frag: e.frag, timings: e.timings,
+  kind: e.kind, artist: e.artist, album: e.album, thumb: e.thumb });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function b64ToBytes(b64) {  // 브라우저 내장 기능으로 빠르게 풀기, 안 되면 직접
   try { return new Uint8Array(await (await fetch("data:application/octet-stream;base64," + b64)).arrayBuffer()); }
@@ -260,15 +330,22 @@ async function connect() {
   if (!server) { setStatus(false, "연결 안 됨", "Colab 노트북에서 열어 주세요"); renderHome(); return; }
   try {
     const d = await api("/api/library");
-    items = items.filter(x => x.type !== "srv");
-    for (const e of d.items) items.push(srvItem(e));
+    for (const k of ["video", "music"]) lists[k] = lists[k].filter(x => x.type !== "srv");
+    for (const e of d.items) { const it = srvItem(e); lists[kindOf(it)].push(it); }
+    items = lists[mode];
     setStatus(true, "Colab 연결됨", d.cookies_uploaded ? "cookies.txt 사용 중" : "");
   } catch (e) { setStatus(false, "연결 안 됨", e.message); }
   renderHome(); renderSide();
 }
 
 // ---------- 상태 ----------
-let items = [], cur = -1, repeat = "off", shuffle = false, autoRec = true;
+// 동영상 모드와 음악 모드는 재생 목록을 따로 가짐 (items = 지금 모드의 목록)
+let mode = "video";
+const lists = { video: [], music: [] };
+let items = lists.video, cur = -1, repeat = "off", shuffle = false, autoRec = true;
+let queue = [];  // 앨범·재생목록 '전체 재생'에서 다음에 틀 곡들
+const kindOf = it => (it.kind === "audio" || /\.m4a$/i.test(it.file || "")) ? "music" : "video";
+const artOf = x => x.thumb || (x.vid || x.id ? `https://i.ytimg.com/vi/${encodeURIComponent(x.vid || x.id)}/mqdefault.jpg` : "");
 let view = "home", home = { mode: "library" };  // library | search | channel | loading
 let loading = null;  // 받는 중인 영상 {vid,title,channel,phase,percent,error}
 const played = new Set(), pending = {}, recCache = {};
@@ -278,7 +355,8 @@ function show(v) {
   view = v;
   $("homeView").style.display = v === "home" ? "" : "none";
   $("watchView").style.display = v === "watch" ? "grid" : "none";
-  if (v === "home") { $("vid").pause(); }
+  if (v === "home" && mode !== "music") { $("vid").pause(); }   // 음악은 둘러보는 동안에도 계속 재생
+  drawBar();
   $("homeView").scrollTop = 0; $("watchView").scrollTop = 0;
 }
 
@@ -370,6 +448,9 @@ function renderHome() {
       ${!L.items.length && L.done ? '<div class="msg">영상이 없어요.</div>' : moreHtml(L)}`;
     watchSentinel(); return;
   }
+  if (home.mode === "msearch") { el.innerHTML = musicSearchHtml(); watchSentinel(); return; }
+  if (home.mode === "album") { el.innerHTML = albumHtml(); watchSentinel(); return; }
+  if (mode === "music") { el.innerHTML = musicLibraryHtml(); return; }
   // 받은 영상
   const lib = items.filter(x => x.type === "srv" || x.type === "file");
   if (!lib.length) {
@@ -383,7 +464,79 @@ function renderHome() {
       <div class="t clamp">${esc(it.title)}</div>
       <div class="meta">${esc([it.channel || (it.type === "file" ? "내 파일" : ""), fmtSize(it.size)].filter(Boolean).join(" · "))}</div></div>`).join("")}</div>`;
 }
+// ---------- 음악 모드 화면 ----------
+const songRow = (r, i, numbered, listName) => `
+  <div class="song${numbered ? " num" : ""}${items[cur]?.vid === r.id ? " now" : ""}" data-song="${i}" data-list="${listName}">
+    ${numbered ? `<div class="n">${i + 1}</div>` : ""}
+    <div class="sq" style="background-image:url('${esc(artOf(r))}')"></div>
+    <div><div class="t">${esc(r.title)}</div><div class="meta">${esc([r.artist || r.channel, r.album].filter(Boolean).join(" · "))}</div></div>
+    <div class="meta">${fmtDur(r.duration)}</div>
+  </div>`;
+function musicLibraryHtml() {
+  const lib = items.filter(x => x.type === "srv" || x.type === "file");
+  if (!lib.length) return `<div class="hero"><span class="logo">${MARK}튜브 플레이어 · 음악</span>
+    <p>${server ? "노래, 앨범, 아티스트를 검색해 보세요. 음원만 받아서 영상보다 훨씬 빨라요." : "Colab 노트북에서 열면 검색하고 받을 수 있어요."}</p></div>`;
+  return `<div class="hhead"><h2>받은 음악</h2><span class="meta">${lib.length}곡</span></div>
+    <div class="mgrid">${lib.map(it => `<div class="mcard" data-idx="${items.indexOf(it)}">
+      <div class="sq" style="background-image:url('${esc(artOf(it))}')"></div>
+      <div class="t clamp">${esc(it.title)}</div>
+      <div class="meta">${esc(it.artist || it.channel || (it.type === "file" ? "내 파일" : ""))}</div></div>`).join("")}</div>`;
+}
+function musicSearchHtml() {
+  const h = home;
+  const artists = h.artists.length ? `<div class="sect2">아티스트</div><div class="mrowx">${h.artists.map(a => `
+      <div class="artist" data-chan="${esc(a.url)}" data-thumb="${esc(a.thumb)}"><div class="sq" style="background-image:url('${esc(a.thumb)}')"></div><div class="t">${esc(a.name)}</div></div>`).join("")}</div>` : "";
+  const albums = h.albums.length ? `<div class="sect2">앨범</div><div class="mrowx">${h.albums.map(a => `
+      <div class="mcard" data-album="${esc(a.url)}"><div class="sq" style="background-image:url('${esc(a.thumb)}')"></div><div class="t clamp">${esc(a.name)}</div><div class="meta">${esc(a.artist)}</div></div>`).join("")}</div>` : "";
+  const songs = h.list.items.length ? `<div class="sect2">노래</div>${h.list.items.map((r, i) => songRow(r, i, false, "search")).join("")}${moreHtml(h.list)}` : "";
+  return (artists + albums + songs) || `<div class="msg">"${esc(h.q)}" 검색 결과가 없어요.</div>`;
+}
+function albumHtml() {
+  const a = home.album, L = home.list;
+  return `<div class="alhead"><div class="sq" style="background-image:url('${esc(a.thumb || (L.items[0] ? artOf(L.items[0]) : ""))}')"></div>
+      <div><div class="meta">앨범 · 재생목록</div><h1>${esc(a.name)}</h1><div class="meta">${esc(a.artist)}${L.done ? ` · ${L.items.length}곡` : ""}</div>
+        <div class="row2"><button class="pill dark" data-playall="0">전체 재생</button><button class="pill" data-playall="shuffle">셔플 재생</button></div></div></div>
+    ${L.items.map((r, i) => songRow(r, i, true, "album")).join("")}${moreHtml(L)}`;
+}
+async function musicSearch(q) {
+  show("home"); home = { mode: "loading", text: "음악 검색 중…" }; renderHome();
+  try {
+    const d = await api("/api/music/search?q=" + encodeURIComponent(q));
+    home = { mode: "msearch", q, albums: d.albums || [], artists: d.artists || [],
+      list: mkList(d.items || [], d.done, (start, retry) => api(`/api/music/more?q=${encodeURIComponent(q)}&start=${start}&count=20${retry ? "&retry=1" : ""}`)) };
+  } catch (e) { home = { mode: "loading", text: "검색하지 못했어요: " + e.message }; }
+  renderHome();
+}
+async function loadAlbum(url) {
+  show("home"); home = { mode: "loading", text: "수록곡 불러오는 중…" }; renderHome();
+  const fetcher = (start, retry) => api(`/api/playlist?url=${encodeURIComponent(url)}&start=${start}&count=50${retry ? "&retry=1" : ""}`);
+  try {
+    const d = await fetcher(0);
+    home = { mode: "album", album: { url, name: d.name, artist: d.artist, thumb: d.thumb }, list: mkList(d.items, d.done, fetcher) };
+  } catch (e) { home = { mode: "loading", text: e.message }; }
+  renderHome();
+}
+// 목록의 i번째 곡부터 재생: 뒤의 곡들은 queue에 넣어 차례로 이어서
+function playFromList(list, i) {
+  const r = list[i]; if (!r) return;
+  queue = list.slice(i + 1);
+  openVideo(r.id, r, { keepQueue: true });
+}
 $("homeView").addEventListener("click", e => {
+  const pa = e.target.closest("[data-playall]");
+  if (pa) {
+    const list = [...home.list.items];
+    if (pa.dataset.playall === "shuffle") for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+    playFromList(list, 0); return;
+  }
+  const sg = e.target.closest("[data-song]");
+  if (sg) {
+    const list = home.list.items, i = +sg.dataset.song;
+    if (sg.dataset.list === "album") playFromList(list, i); else openVideo(list[i].id, list[i]);
+    return;
+  }
+  const al = e.target.closest("[data-album]");
+  if (al) { loadAlbum(al.dataset.album); return; }
   const m = e.target.closest("[data-more]");
   if (m) { const L = home.list; if (m.dataset.more === "gate") L.gate = L.items.length + GATE;
     if (m.dataset.more === "retry") { L.retry = true; L.empty = 0; } L.err = null; renderHome(); loadMore(); return; }
@@ -411,8 +564,10 @@ function metaFor(vid) {
 }
 
 // ---------- 검색 / 채널 ----------
+const isPlaylist = v => /^(https?:\/\/)?(www\.|m\.|music\.)?youtube\.com\/(playlist\?list=|browse\/MPRE)/i.test(v);
 const isChannel = v => /^@[^\s/?#]+$/.test(v) || /^(https?:\/\/)?(www\.|m\.)?youtube\.com\/(@[^/?#]+|channel\/|c\/|user\/)/i.test(v);
 function parseYt(text) {
+  if (isPlaylist(text || "")) return null;
   let s = (text || "").trim();
   if (/^[\w-]{11}$/.test(s)) return s;
   if (!/^https?:\/\//i.test(s)) s = "https://" + s;
@@ -471,7 +626,9 @@ function submit() {
   const v = $("url").value.trim(); if (!v) return;
   if (!server) { toast("Colab 노트북에서 열어야 검색하고 받을 수 있어요."); return; }
   if (isChannel(v)) loadChannel(v);
+  else if (isPlaylist(v)) loadAlbum(/^https?:/i.test(v) ? v : "https://" + v);
   else if (parseYt(v)) openVideo(parseYt(v), { id: parseYt(v) });
+  else if (mode === "music") musicSearch(v);
   else search(v);
   $("url").blur();
 }
@@ -513,11 +670,13 @@ $("url").addEventListener("keydown", e => {
 });
 
 // ---------- 받기 ----------
-function openVideo(vid, meta = {}) {
+function openVideo(vid, meta = {}, opt = {}) {
   if (!server) { toast("Colab 노트북에서 열어야 받을 수 있어요."); return; }
+  if (!opt.keepQueue) queue = [];   // 직접 고른 곡이면 앨범 이어 재생은 끝
   const have = items.findIndex(x => x.type === "srv" && x.vid === vid);
   if (have >= 0) { play(have); return; }
-  loading = { vid, title: meta.title || "", channel: meta.channel || "", views: meta.views, phase: "Colab에 요청 보내는 중", percent: null };
+  loading = { vid, title: meta.title || "", channel: meta.artist || meta.channel || "", thumb: meta.thumb, views: meta.views,
+    phase: "Colab에 요청 보내는 중", percent: null };
   cur = -1; streamTok++; $("vid").pause(); $("vid").removeAttribute("src");
   show("watch"); drawWatch(); drawOverlay(); loadRecs(vid);
   download(vid, { play: true });
@@ -525,17 +684,19 @@ function openVideo(vid, meta = {}) {
 function download(vid, opt = {}) {
   const have = items.findIndex(x => x.type === "srv" && x.vid === vid);
   if (have >= 0) return Promise.resolve(items[have]);
-  if (!pending[vid]) pending[vid] = runDownload(vid, opt.quiet).finally(() => delete pending[vid]);
-  return pending[vid].then(it => {
-    if (it && opt.play && loading?.vid === vid) play(items.indexOf(it));
+  const quality = mode === "music" ? "audio" : $("quality").value, key = vid + ":" + mode;
+  if (!pending[key]) pending[key] = runDownload(vid, opt.quiet, quality).finally(() => delete pending[key]);
+  return pending[key].then(it => {
+    if (it && opt.play && loading?.vid === vid && lists[kindOf(it)] === items) play(items.indexOf(it));
     return it;
   });
 }
-async function runDownload(vid, quiet) {
+const isPending = id => !!pending[id + ":" + mode];
+async function runDownload(vid, quiet, quality) {
   const ui = j => { if (loading?.vid === vid) { Object.assign(loading, { phase: j.phase, percent: j.percent, error: null }); drawOverlay(); } };
   try {
     const { job_id } = await api("/api/download", { method: "POST",
-      body: { url: "https://www.youtube.com/watch?v=" + vid, quality: $("quality").value } });
+      body: { url: "https://www.youtube.com/watch?v=" + vid, quality } });
     let job;
     while (true) {
       await new Promise(r => setTimeout(r, 800));
@@ -543,10 +704,10 @@ async function runDownload(vid, quiet) {
       if (job.status === "done") break;
       if (job.status === "error") throw new Error(job.error);
     }
-    const e = job.entry;
-    const it = srvItem(e);
-    items = items.filter(x => !(x.type === "srv" && x.file === e.file));
-    items.push(it); renderSide(); if (view === "home") renderHome();
+    const it = srvItem(job.entry), list = lists[kindOf(it)];
+    const dup = list.findIndex(x => x.type === "srv" && x.file === it.file);
+    if (dup >= 0) { list.splice(dup, 1); if (list === items && dup < cur) cur--; }
+    list.push(it); renderSide(); if (view === "home") renderHome();
     return it;
   } catch (e) {
     if (loading?.vid === vid) { loading.error = e.message; drawOverlay(); }
@@ -559,9 +720,11 @@ $("ovRetry").onclick = () => { if (loading) { const m = loading; openVideo(m.vid
 // ---------- 시청 화면 ----------
 function drawOverlay() {
   const ov = $("ov");
+  if (typeof drawBar === "function" && $("mbar")) drawBar();
   if (!loading) { ov.style.display = "none"; return; }
   ov.style.display = "flex";
-  ov.style.backgroundImage = loading.vid ? `url('${thumbUrl(loading.vid)}')` : "none";
+  if (mode === "music") ov.style.background = "rgba(0,0,0,.35)";   // 음악: 뒤의 앨범 커버가 보이게
+  else { ov.style.background = ""; ov.style.backgroundImage = loading.vid ? `url('${thumbUrl(loading.vid)}')` : "none"; }
   $("ovPh").textContent = loading.error ? "받지 못했어요" : (loading.phase || "") + (loading.percent != null ? ` ${Math.round(loading.percent)}%` : "");
   $("ovBar").style.display = loading.error ? "none" : "";
   $("ovBar").classList.toggle("indet", loading.percent == null);
@@ -575,7 +738,7 @@ function timingText(it) {
   if (t.mode === "parallel" || t.mode === "single") {
     if (t.info != null) parts.push("영상 정보 확인 " + sec(t.info));
     if (t.download != null) parts.push((t.mode === "parallel" ? "영상·오디오 동시 받기 " : "받기 ") + sec(t.download));
-    if (t.merge != null) parts.push("합치기 " + sec(t.merge));
+    if (t.merge != null) parts.push((t.mode === "parallel" ? "합치기 " : "재생 준비 ") + sec(t.merge));
   } else if (t.total != null) parts.push("받기(예전 방식, 차례로) " + sec(t.total));
   if (firstPlayT != null && items[cur] === it) parts.push("재생 시작까지 " + sec(firstPlayT));
   return parts.length ? "\n걸린 시간: " + parts.join(" · ") + (t.fast_error ? "\n(빠른 방식 실패: " + t.fast_error + ")" : "") : "";
@@ -585,12 +748,17 @@ $("vid").addEventListener("playing", () => {
 });
 function drawWatch() {
   const it = cur >= 0 ? items[cur] : null;
-  const t = it?.title || loading?.title || "", ch = it?.channel || loading?.channel || (it?.type === "file" ? "내 파일" : "");
+  const t = it?.title || loading?.title || "",
+    ch = (mode === "music" ? it?.artist : "") || it?.channel || loading?.channel || (it?.type === "file" ? "내 파일" : "");
+  const art = it ? artOf(it) : loading ? (loading.thumb || artOf({ vid: loading.vid })) : "";
+  $("coverArt").style.backgroundImage = art ? `url('${art}')` : "none";
+  $("cover").style.setProperty("--art", art ? `url('${art}')` : "none");
   $("wTitle").textContent = t;
   $("wCh").textContent = ch || " ";
   $("wAv").textContent = (ch || t || "?")[0];
-  $("wMeta").textContent = it ? [it.height ? it.height + "p" : "", fmtSize(it.size)].filter(Boolean).join(" · ") : "";
-  $("wDesc").textContent = it ? (it.type === "srv" ? `파일 이름: ${it.file}` + timingText(it) : "내 컴퓨터에서 연 파일이에요.") : "Colab에서 mp4로 받는 중이에요. 다 받으면 바로 재생돼요.";
+  $("wMeta").textContent = it ? [mode === "music" ? it.album : (it.height ? it.height + "p" : ""), fmtSize(it.size)].filter(Boolean).join(" · ") : "";
+  $("wDesc").textContent = it ? (it.type === "srv" ? `파일 이름: ${it.file}` + timingText(it) : "내 컴퓨터에서 연 파일이에요.") : (mode === "music" ? "Colab에서 음원을 받는 중이에요. 다 받으면 바로 재생돼요." : "Colab에서 mp4로 받는 중이에요. 다 받으면 바로 재생돼요.");
+  drawBar();
   $("wSave").style.display = it?.type === "srv" ? "" : "none";
   if (it) setSaveLabel(it);
 }
@@ -710,6 +878,7 @@ function nextRec() {
 function goNext() {
   const n = nextIndex(1);
   if (n >= 0) { play(n); return; }
+  if (queue.length && server) { const r = queue.shift(); openVideo(r.id, r, { keepQueue: true }); return; }
   if (autoRec && server) { const r = nextRec(); if (r) openVideo(r.id, r); }
 }
 $("vid").addEventListener("ended", () => repeat === "one" ? play(cur) : goNext());
@@ -728,13 +897,14 @@ $("shuffle").onclick = () => { shuffle = !shuffle; $("shuffle").classList.toggle
 $("wSave").onclick = () => { const it = items[cur]; if (it) saveItem(it); };
 
 // ---------- 오른쪽: 다음 동영상 / 재생 목록 ----------
-const REC_LABEL = { related: "관련 동영상", mix: "유튜브 믹스", channel: "같은 채널의 최신 영상" };
+const REC_LABEL = { related: "관련 동영상", mix: "유튜브 믹스 (이 곡 기반 라디오)", channel: "같은 채널의 최신 영상" };
 async function loadRecs(vid) {
   if (!server || !vid || recFor === vid) return;
   recFor = vid; recList = []; recSource = ""; recMsg = "추천 불러오는 중…"; renderSide();
   try {
-    const d = recCache[vid] || await api("/api/recs?id=" + vid);
-    if (d.items.length) recCache[vid] = d;
+    const ck = vid + ":" + mode;
+    const d = recCache[ck] || await api("/api/recs?id=" + vid + (mode === "music" ? "&prefer=mix" : ""));
+    if (d.items.length) recCache[ck] = d;
     if (recFor !== vid) return;
     recList = d.items; recSource = d.source;
     recMsg = d.items.length ? "" : d.blocked
@@ -745,9 +915,9 @@ async function loadRecs(vid) {
 }
 let prefetchedFor = null;  // 곡마다 한 번만
 function prefetchNext() {
-  if (!autoRec || !server || cur < 0 || cur !== items.length - 1 || shuffle || repeat !== "off") return;
+  if ((!autoRec && !queue.length) || !server || cur < 0 || cur !== items.length - 1 || shuffle || repeat !== "off") return;
   const now = items[cur]; if (!now || prefetchedFor === now) return;
-  const r = nextRec(); if (!r || pending[r.id]) return;
+  const r = queue[0] || (autoRec ? nextRec() : null); if (!r || isPending(r.id)) return;
   prefetchedFor = now; download(r.id, { quiet: true });
 }
 function renderSide() {
@@ -756,10 +926,15 @@ function renderSide() {
   const el = $("side");
   if (sideTab === "recs") {
     if (!server) { el.innerHTML = '<div class="meta">Colab에서 열면 유튜브 추천이 나와요.</div>'; return; }
-    el.innerHTML = (recMsg ? `<div class="meta" style="padding:8px 0">${esc(recMsg)}</div>` : "")
+    const q = queue.length ? `<div class="meta" style="padding:0 0 8px">이어서 재생 (앨범·재생목록) ${queue.length}곡</div>` + queue.slice(0, 30).map((r, i) => `
+      <div class="compact" data-q="${i}">
+        <div class="thumb" style="background-image:url('${esc(artOf(r))}')">${r.duration ? `<span class="dur">${fmtDur(r.duration)}</span>` : ""}${isPending(r.id) ? '<span class="badge">받는 중</span>' : ""}</div>
+        <div><div class="t clamp">${esc(r.title)}</div><div class="meta">${esc(r.artist || r.channel || "")}</div></div><div></div>
+      </div>`).join("") + '<div style="height:16px"></div>' : "";
+    el.innerHTML = q + (recMsg ? `<div class="meta" style="padding:8px 0">${esc(recMsg)}</div>` : "")
       + (recSource ? `<div class="meta" style="padding:0 0 8px">${REC_LABEL[recSource] || ""}</div>` : "") + recList.map(r => `
       <div class="compact${played.has(r.id) ? " done" : ""}" data-vid="${esc(r.id)}">
-        <div class="thumb" style="background-image:url('${thumbUrl(r.id)}')">${r.duration ? `<span class="dur">${fmtDur(r.duration)}</span>` : ""}${items.some(x => x.vid === r.id) ? '<span class="badge">받음</span>' : pending[r.id] ? '<span class="badge">받는 중</span>' : ""}</div>
+        <div class="thumb" style="background-image:url('${mode === "music" ? esc(artOf(r)) : thumbUrl(r.id)}')">${r.duration ? `<span class="dur">${fmtDur(r.duration)}</span>` : ""}${items.some(x => x.vid === r.id) ? '<span class="badge">받음</span>' : isPending(r.id) ? '<span class="badge">받는 중</span>' : ""}</div>
         <div><div class="t clamp">${esc(r.title)}</div><div class="meta">${esc(r.channel)}${r.views ? "<br>조회수 " + fmtViews(r.views) : r.viewsText ? "<br>" + esc(r.viewsText) : ""}</div></div><div></div>
       </div>`).join("");
     return;
@@ -775,6 +950,7 @@ document.querySelector("aside .chips").addEventListener("click", e => {
   const b = e.target.closest("[data-tab]"); if (b) { sideTab = b.dataset.tab; renderSide(); }
 });
 $("side").addEventListener("click", e => {
+  const qi = e.target.closest("[data-q]"); if (qi) { playFromList([...queue], +qi.dataset.q); return; }
   const s = e.target.closest("[data-save]"); if (s) { saveItem(items[+s.dataset.save]); return; }
   const d = e.target.closest("[data-del]"); if (d) { remove(+d.dataset.del); return; }
   const i = e.target.closest("[data-idx]"); if (i) { play(+i.dataset.idx); return; }
@@ -828,6 +1004,50 @@ async function remove(i) {
   else if (i < cur) cur--;
   renderSide(); if (view === "home") renderHome();
 }
+
+// ---------- 동영상 / 음악 전환 ----------
+function setMode(m) {
+  if (m === mode) return;
+  streamTok++; $("vid").pause(); $("vid").removeAttribute("src");   // 재생 중이던 건 멈춤 (목록은 모드별로 따로)
+  loading = null; drawOverlay(); queue = []; recFor = null; recList = []; recMsg = ""; recSource = "";
+  mode = m; items = lists[m]; cur = -1;
+  $("app").classList.toggle("music", m === "music");
+  document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("on", b.dataset.mode === m));
+  $("url").placeholder = m === "music" ? "노래 · 앨범 · 아티스트 검색, 링크" : "검색 · 영상 링크 · 채널(@이름)";
+  document.querySelector('[data-tab="recs"]').textContent = m === "music" ? "다음 트랙" : "다음 동영상";
+  home = { mode: "library" }; show("home"); renderHome(); renderSide();
+}
+document.querySelector(".seg").addEventListener("click", e => { const b = e.target.closest("[data-mode]"); if (b) setMode(b.dataset.mode); });
+
+// 아래쪽 재생 바 (음악 모드): 둘러보는 동안에도 재생을 조작
+const PLAY_ICON = '<path d="M8 5v14l11-7z"/>', PAUSE_ICON = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+function drawBar() {
+  const it = cur >= 0 ? items[cur] : null, show_ = mode === "music" && (it || loading);
+  $("mbar").hidden = !show_;
+  if (!show_) return;
+  const v = $("vid");
+  $("mTitle").textContent = it?.title || loading?.title || "받는 중…";
+  $("mSub").textContent = it ? [it.artist || it.channel, it.album].filter(Boolean).join(" · ") : (loading?.channel || "");
+  const art = it ? artOf(it) : (loading?.thumb || artOf({ vid: loading?.vid }));
+  $("mArt").style.backgroundImage = art ? `url('${art}')` : "none";
+  $("mPlayIcon").innerHTML = v.paused ? PLAY_ICON : PAUSE_ICON;
+  $("mState").textContent = loading ? (loading.error ? "받지 못했어요" : (loading.phase || "") + (loading.percent != null ? ` ${Math.round(loading.percent)}%` : ""))
+    : queue.length ? `이어서 ${queue.length}곡` : "";
+  const d = isFinite(v.duration) ? v.duration : (it?.duration || 0), t = v.currentTime || 0;
+  $("mTime").textContent = `${fmtDur(t) || "0:00"} / ${fmtDur(d) || "0:00"}`;
+  const p = d ? Math.min(1000, Math.round(t / d * 1000)) : 0;
+  if (document.activeElement !== $("mSeek")) $("mSeek").value = p;
+  $("mSeek").style.setProperty("--p", p / 10 + "%");
+}
+["timeupdate", "play", "pause", "durationchange", "emptied"].forEach(ev => $("vid").addEventListener(ev, drawBar));
+$("mPlay").onclick = () => { const v = $("vid"); if (v.paused) v.play().catch(() => {}); else v.pause(); };
+$("mPrev").onclick = () => { const v = $("vid"); if (v.currentTime > 3) v.currentTime = 0; else { const n = nextIndex(-1); if (n >= 0) play(n); } };
+$("mNext").onclick = goNext;
+$("mNow").onclick = () => show("watch");
+$("mSeek").addEventListener("input", () => {
+  const v = $("vid"), d = isFinite(v.duration) ? v.duration : 0;
+  if (d) v.currentTime = $("mSeek").value / 1000 * d;
+});
 
 // ---------- 내 파일 / 전체 화면 ----------
 $("file").addEventListener("change", e => {
