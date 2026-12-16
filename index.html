@@ -221,33 +221,16 @@ const ICON = {
 let toastT;
 function toast(m) { $("toast").textContent = m; $("toast").style.display = "block"; clearTimeout(toastT); toastT = setTimeout(() => $("toast").style.display = "none", 5000); }
 
-// ---------- 서버 연결 (Colab 노트북 커널 / Colab 포트 / 터널 링크) ----------
+// ---------- Colab 노트북 통신 채널 ----------
+// 이 페이지는 Colab 셀 출력 안에서 열려야 검색·받기가 돼요. (github.io로 직접 열면 내 파일 재생만)
 const kernel = window.google?.colab?.kernel || null;
-let server = null;
+const server = kernel ? { kernel: true } : null;
 async function kcall(name, args) { const r = await kernel.invokeFunction(name, args, {}); return r.data["application/json"]; }
-function readServer() {
-  if (kernel) { server = { kernel: true }; return; }
-  if (window.TUBE_SERVER) { server = { url: location.origin, key: window.TUBE_SERVER.key }; return; }
-  const h = new URLSearchParams(location.hash.slice(1));
-  if (h.get("server") && h.get("key")) {
-    server = { url: h.get("server").replace(/\/+$/, ""), key: h.get("key") };
-    try { localStorage.setItem("tubePlayer.server", JSON.stringify(server)); } catch {}
-    history.replaceState(null, "", location.pathname);
-  } else { try { server = JSON.parse(localStorage.getItem("tubePlayer.server")); } catch {} }
-}
 function api(path, opt = {}) {
-  if (server.kernel) {
-    return kcall("tube.api", [opt.method || "GET", path, opt.body || null]).then(d => {
-      if (!d || d.error) throw new Error(d?.error || "Colab 응답 없음"); return d;
-    });
-  }
-  const sep = path.includes("?") ? "&" : "?";
-  return fetch(`${server.url}${path}${sep}key=${encodeURIComponent(server.key)}`, {
-    method: opt.method || "GET", headers: opt.body ? { "Content-Type": "application/json" } : {},
-    body: opt.body ? JSON.stringify(opt.body) : undefined
-  }).then(async r => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || `서버 오류 ${r.status}`); return d; });
+  return kcall("tube.api", [opt.method || "GET", path, opt.body || null]).then(d => {
+    if (!d || d.error) throw new Error(d?.error || "Colab 응답 없음"); return d;
+  });
 }
-const mediaUrl = file => `${server.url}/media/${encodeURIComponent(file)}?key=${encodeURIComponent(server.key)}`;
 const srvItem = e => ({ type: "srv", file: e.file, vid: e.id, title: e.title, channel: e.uploader, size: e.size,
   height: e.height, duration: e.duration, mime: e.mime, frag: e.frag, timings: e.timings });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -272,18 +255,15 @@ async function loadBlob(file, onPct) {
 function setStatus(ok, text, tip = "") {
   $("status").classList.toggle("ok", ok); $("statusT").textContent = text; $("status").title = tip;
 }
-async function connect(attempt = 1) {
+async function connect() {
   if (!server) { setStatus(false, "연결 안 됨", "Colab 노트북에서 열어 주세요"); renderHome(); return; }
   try {
     const d = await api("/api/library");
     items = items.filter(x => x.type !== "srv");
     for (const e of d.items) items.push(srvItem(e));
-    setStatus(true, server.kernel ? "Colab 연결됨" : "서버 연결됨");
-    renderHome(); renderSide();
-  } catch (e) {
-    if (!e.message.includes("키") && attempt < 6) { setStatus(false, "연결 중…"); setTimeout(() => connect(attempt + 1), 4000); return; }
-    setStatus(false, "연결 안 됨", e.message); renderHome();
-  }
+    setStatus(true, "Colab 연결됨", d.cookies_uploaded ? "cookies.txt 사용 중" : "");
+  } catch (e) { setStatus(false, "연결 안 됨", e.message); }
+  renderHome(); renderSide();
 }
 
 // ---------- 상태 ----------
@@ -291,7 +271,7 @@ let items = [], cur = -1, repeat = "off", shuffle = false, autoRec = true;
 let view = "home", home = { mode: "library" };  // library | search | channel | loading
 let loading = null;  // 받는 중인 영상 {vid,title,channel,phase,percent,error}
 const played = new Set(), pending = {}, recCache = {};
-let recFor = null, recList = [], recMsg = "", sideTab = "recs";
+let recFor = null, recList = [], recMsg = "", recSource = "", sideTab = "recs";
 
 function show(v) {
   view = v;
@@ -554,7 +534,7 @@ async function runDownload(vid, quiet) {
   const ui = j => { if (loading?.vid === vid) { Object.assign(loading, { phase: j.phase, percent: j.percent, error: null }); drawOverlay(); } };
   try {
     const { job_id } = await api("/api/download", { method: "POST",
-      body: { url: "https://www.youtube.com/watch?v=" + vid, quality: $("quality").value, cookie_mode: "auto" } });
+      body: { url: "https://www.youtube.com/watch?v=" + vid, quality: $("quality").value } });
     let job;
     while (true) {
       await new Promise(r => setTimeout(r, 800));
@@ -691,7 +671,7 @@ function play(i) {
   const v = $("vid");
   streamTok++;  // 이전 곡 스트리밍 중단
   playT0 = performance.now(); firstPlayT = null;
-  if (it.type === "srv" && server?.kernel && canStream(it)) {
+  if (it.type === "srv" && canStream(it)) {
     loading = { vid: it.vid, title: it.title, phase: "재생 준비 중", percent: null }; drawOverlay();
     streamPlay(it, v, () => {
       if (items[cur] !== it) return;
@@ -701,7 +681,7 @@ function play(i) {
       loading = loading || { vid: it.vid, title: it.title };
       loading.error = "영상을 불러오지 못했어요: " + e.message; drawOverlay();
     });
-  } else if (it.type === "srv" && server?.kernel) {
+  } else if (it.type === "srv") {
     v.removeAttribute("src");
     loading = { vid: it.vid, title: it.title, phase: "영상 불러오는 중", percent: 0 }; drawOverlay();
     loadBlob(it.file, p => { if (items[cur] === it && loading) { loading.percent = p; drawOverlay(); } }).then(u => {
@@ -709,7 +689,7 @@ function play(i) {
       loading = null; drawOverlay(); v.src = u; v.play().catch(() => {});
     }).catch(e => { if (items[cur] === it) { loading.error = "영상을 불러오지 못했어요: " + e.message; drawOverlay(); } });
   } else {
-    v.src = it.type === "srv" ? mediaUrl(it.file) : it.url;
+    v.src = it.url;  // 내 컴퓨터에서 연 파일
     v.play().catch(() => {});
   }
 }
@@ -731,7 +711,10 @@ function goNext() {
   if (autoRec && server) { const r = nextRec(); if (r) openVideo(r.id, r); }
 }
 $("vid").addEventListener("ended", () => repeat === "one" ? play(cur) : goNext());
-$("vid").addEventListener("playing", () => prefetchNext());
+$("vid").addEventListener("timeupdate", () => {
+  const v = $("vid");
+  if (v.duration && isFinite(v.duration) && v.duration - v.currentTime < 60) prefetchNext();
+});
 $("prev").onclick = () => { const n = nextIndex(-1); if (n >= 0) play(n); };
 $("next").onclick = goNext;
 $("repeat").onclick = () => {
@@ -743,18 +726,27 @@ $("shuffle").onclick = () => { shuffle = !shuffle; $("shuffle").classList.toggle
 $("wSave").onclick = () => { const it = items[cur]; if (it) saveItem(it); };
 
 // ---------- 오른쪽: 다음 동영상 / 재생 목록 ----------
+const REC_LABEL = { related: "관련 동영상", mix: "유튜브 믹스", channel: "같은 채널의 최신 영상" };
 async function loadRecs(vid) {
   if (!server || !vid || recFor === vid) return;
-  recFor = vid; recList = []; recMsg = "추천 불러오는 중…"; renderSide();
+  recFor = vid; recList = []; recSource = ""; recMsg = "추천 불러오는 중…"; renderSide();
   try {
-    const list = recCache[vid] || (recCache[vid] = (await api("/api/mix?id=" + vid)).items);
+    const d = recCache[vid] || await api("/api/recs?id=" + vid);
+    if (d.items.length) recCache[vid] = d;
     if (recFor !== vid) return;
-    recList = list; recMsg = list.length ? "" : "추천이 없어요."; renderSide(); prefetchNext();
+    recList = d.items; recSource = d.source;
+    recMsg = d.items.length ? "" : d.blocked
+      ? "유튜브가 지금 이 Colab 서버를 봇으로 의심해서 추천을 막았어요. 런타임을 새로 받으면 풀리는 경우가 많아요."
+      : "이 영상은 관련 동영상·믹스·채널 영상을 모두 찾지 못했어요.";
+    renderSide();
   } catch (e) { if (recFor === vid) { recMsg = e.message; renderSide(); } }
 }
+let prefetchedFor = null;  // 곡마다 한 번만
 function prefetchNext() {
-  if (!autoRec || !server || cur !== items.length - 1 || shuffle || repeat !== "off") return;
-  const r = nextRec(); if (r && !pending[r.id]) download(r.id, { quiet: true });
+  if (!autoRec || !server || cur < 0 || cur !== items.length - 1 || shuffle || repeat !== "off") return;
+  const now = items[cur]; if (!now || prefetchedFor === now) return;
+  const r = nextRec(); if (!r || pending[r.id]) return;
+  prefetchedFor = now; download(r.id, { quiet: true });
 }
 function renderSide() {
   $("listTab").textContent = `재생 목록 ${items.length ? items.length : ""}`.trim();
@@ -762,10 +754,11 @@ function renderSide() {
   const el = $("side");
   if (sideTab === "recs") {
     if (!server) { el.innerHTML = '<div class="meta">Colab에서 열면 유튜브 추천이 나와요.</div>'; return; }
-    el.innerHTML = (recMsg ? `<div class="meta" style="padding:8px 0">${esc(recMsg)}</div>` : "") + recList.map(r => `
+    el.innerHTML = (recMsg ? `<div class="meta" style="padding:8px 0">${esc(recMsg)}</div>` : "")
+      + (recSource ? `<div class="meta" style="padding:0 0 8px">${REC_LABEL[recSource] || ""}</div>` : "") + recList.map(r => `
       <div class="compact${played.has(r.id) ? " done" : ""}" data-vid="${esc(r.id)}">
         <div class="thumb" style="background-image:url('${thumbUrl(r.id)}')">${r.duration ? `<span class="dur">${fmtDur(r.duration)}</span>` : ""}${items.some(x => x.vid === r.id) ? '<span class="badge">받음</span>' : pending[r.id] ? '<span class="badge">받는 중</span>' : ""}</div>
-        <div><div class="t clamp">${esc(r.title)}</div><div class="meta">${esc(r.channel)}${r.views ? "<br>조회수 " + fmtViews(r.views) : ""}</div></div><div></div>
+        <div><div class="t clamp">${esc(r.title)}</div><div class="meta">${esc(r.channel)}${r.views ? "<br>조회수 " + fmtViews(r.views) : r.viewsText ? "<br>" + esc(r.viewsText) : ""}</div></div><div></div>
       </div>`).join("");
     return;
   }
@@ -793,11 +786,11 @@ $("autoRec").onclick = toggleAuto;
 $("autoRec").onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleAuto(); } };
 
 async function saveItem(it) {
-  if (server.kernel && it.size > 400 * 1024 * 1024) {
+  if (it.size > 400 * 1024 * 1024) {
     toast("파일이 커서 이 화면으로 저장하면 멈출 수 있어요. Colab 왼쪽 파일(폴더 아이콘) > downloads 에서 바로 받아 주세요."); return;
   }
   try {
-    const href = server.kernel ? await loadBlob(it.file) : mediaUrl(it.file) + "&save=1";
+    const href = await loadBlob(it.file);
     const a = document.createElement("a"); a.href = href; a.download = it.file;
     document.body.appendChild(a); a.click(); a.remove();
     toast(`"${it.file}" 저장을 시작했어요. 안 받아지면 Colab 왼쪽 파일 > downloads 에서 받으세요.`);
@@ -838,7 +831,6 @@ fitHeight();
 document.addEventListener("fullscreenchange", fitHeight);
 window.addEventListener("resize", () => { if (document.fullscreenElement) fitHeight(); });
 
-readServer();
 renderHome(); renderSide();
 connect();
 }
