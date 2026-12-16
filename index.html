@@ -485,7 +485,7 @@ function musicLibraryHtml() {
 function musicSearchHtml() {
   const h = home;
   const artists = h.artists.length ? `<div class="sect2">아티스트</div><div class="mrowx">${h.artists.map(a => `
-      <div class="artist" data-chan="${esc(a.url)}" data-thumb="${esc(a.thumb)}"><div class="sq" style="background-image:url('${esc(a.thumb)}')"></div><div class="t">${esc(a.name)}</div></div>`).join("")}</div>` : "";
+      <div class="artist" data-chan="${esc(a.url)}" data-thumb="${esc(a.thumb)}"><div class="sq" style="background-image:url('${esc(a.thumb)}')"></div><div class="t">${esc(a.name)}</div>${a.subs ? `<div class="meta">${esc(a.subs)}</div>` : ""}</div>`).join("")}</div>` : "";
   const albums = h.albums.length ? `<div class="sect2">앨범</div><div class="mrowx">${h.albums.map(a => `
       <div class="mcard" data-album="${esc(a.url)}"><div class="sq" style="background-image:url('${esc(a.thumb)}')"></div><div class="t clamp">${esc(a.name)}</div><div class="meta">${esc(a.artist)}</div></div>`).join("")}</div>` : "";
   const songs = h.list.items.length ? `<div class="sect2">노래</div>${h.list.items.map((r, i) => songRow(r, i, false, "search")).join("")}${moreHtml(h.list)}` : "";
@@ -509,10 +509,15 @@ async function musicSearch(q) {
 }
 async function loadAlbum(url) {
   show("home"); home = { mode: "loading", text: "수록곡 불러오는 중…" }; renderHome();
-  const fetcher = (start, retry) => api(`/api/playlist?url=${encodeURIComponent(url)}&start=${start}&count=50${retry ? "&retry=1" : ""}`);
+  let cover = "";
+  const clean = r => ({ ...r, thumb: r.thumb || cover, artist: (r.artist || r.channel || "").replace(/\s*-\s*Topic$/, "") });
+  const fetcher = (start, retry) => api(`/api/playlist?url=${encodeURIComponent(url)}&start=${start}&count=50${retry ? "&retry=1" : ""}`)
+    .then(d => ({ ...d, items: d.items.map(clean) }));   // 수록곡 커버 = 앨범 커버
   try {
-    const d = await fetcher(0);
-    home = { mode: "album", album: { url, name: d.name, artist: d.artist, thumb: d.thumb }, list: mkList(d.items, d.done, fetcher) };
+    const first = await api(`/api/playlist?url=${encodeURIComponent(url)}&start=0&count=50`);
+    cover = first.thumb || "";
+    const d = { ...first, items: first.items.map(clean) };
+    home = { mode: "album", album: { url, name: d.name, artist: (d.artist || "").replace(/\s*-\s*Topic$/, ""), thumb: d.thumb }, list: mkList(d.items, d.done, fetcher) };
   } catch (e) { home = { mode: "loading", text: e.message }; }
   renderHome();
 }
